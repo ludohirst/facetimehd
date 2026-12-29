@@ -66,7 +66,6 @@ struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
 
 	obj->offset = obj->base.start - root->start;
 	obj->size = size;
-	obj->size_aligned = obj->base.end - obj->base.start;
 	return obj;
 }
 
@@ -1464,104 +1463,100 @@ int isp_init(struct fthd_private *dev_priv)
 	/* Firmware heap max size is 4mb */
 	heap_size = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
 
-	if (heap_size == 0) {
-		FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
-		FTHD_ISP_REG_WRITE(dev_priv->ipc_queue->offset, ISP_FW_QUEUE_CTRL);
-		FTHD_ISP_REG_WRITE(dev_priv->firmware->size_aligned, ISP_FW_SIZE);
-		FTHD_ISP_REG_WRITE(0x10000000 - dev_priv->firmware->size_aligned,
-				   ISP_FW_HEAP_SIZE);
-		FTHD_ISP_REG_WRITE(0, ISP_FW_HEAP_ADDR);
-		FTHD_ISP_REG_WRITE(0, ISP_FW_HEAP_SIZE2);
-	} else {
-		/* Must be at least 0x1000 bytes */
-		heap_size = (heap_size < 0x1000) ? 0x1000 : heap_size;
-
-		if (heap_size > 0x400000) {
-			dev_info(&dev_priv->pdev->dev,
-				 "Firmware heap request size too big (%ukb)\n",
-				 heap_size / 1024);
-			return -ENOMEM;
-		}
-
-		dev_info(&dev_priv->pdev->dev, "Firmware requested heap size: %ukb\n",
-			 heap_size / 1024);
-
-		dev_priv->heap = isp_mem_create(dev_priv, FTHD_MEM_HEAP, heap_size);
-		if (!dev_priv->heap)
-			return -ENOMEM;
-
-		FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
-
-		/* Set IPC queue base addr */
-		FTHD_ISP_REG_WRITE(dev_priv->ipc_queue->offset, ISP_FW_QUEUE_CTRL);
-
-		FTHD_ISP_REG_WRITE(FTHD_MEM_FW_SIZE, ISP_FW_SIZE);
-
-		FTHD_ISP_REG_WRITE(0x10000000 - FTHD_MEM_FW_SIZE, ISP_FW_HEAP_SIZE);
-
-		FTHD_ISP_REG_WRITE(dev_priv->heap->offset, ISP_FW_HEAP_ADDR);
-
-		FTHD_ISP_REG_WRITE(dev_priv->heap->size, ISP_FW_HEAP_SIZE2);
-
-		/* Set FW args */
-		dev_priv->fw_args = isp_mem_create(dev_priv, FTHD_MEM_FW_ARGS, sizeof(struct isp_fw_args));
-		if (!dev_priv->fw_args)
-			return -ENOMEM;
-
-		fw_args_data.__unknown = 2;
-		fw_args_data.fw_arg = 0;
-		fw_args_data.full_stats_mode = 0;
-
-		FTHD_S2_MEMCPY_TOIO(dev_priv->fw_args->offset, &fw_args_data, sizeof(fw_args_data));
-
-		FTHD_ISP_REG_WRITE(dev_priv->fw_args->offset, ISP_REG_C301C);
-
-		FTHD_ISP_REG_WRITE(0x10, ISP_REG_41020);
-
-		for (retries = 0; retries < 1000; retries++) {
-			reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
-			if ((reg & 0xf0) > 0)
-				break;
-			mdelay(10);
-		}
-
-		if (retries >= 1000) {
-			dev_info(&dev_priv->pdev->dev, "Init failed! No second int\n");
-			return -EIO;
-		}
-
-		dev_info(&dev_priv->pdev->dev, "ISP second int after %dms\n",
-			 (retries - 1) * 10);
-
-		offset = FTHD_ISP_REG_READ(ISP_FW_CHAN_CTRL);
-		dev_info(&dev_priv->pdev->dev, "Channel description table at %08x\n", offset);
-		ret = isp_fill_channel_info(dev_priv, offset, num_channels);
-		if (ret)
-			return ret;
-
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_debug);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_h2t);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_t2h);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_shared_malloc);
-		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io_t2h);
-
-		FTHD_ISP_REG_WRITE(0x8042006, ISP_FW_HEAP_SIZE);
-
-		for (retries = 0; retries < 1000; retries++) {
-			reg = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
-			if (!reg)
-				break;
-			mdelay(10);
-		}
-
-		if (retries >= 1000) {
-			dev_info(&dev_priv->pdev->dev, "Init failed! No magic value\n");
-			return -EIO;
-		}
-		dev_info(&dev_priv->pdev->dev, "magic value: %08x after %d ms\n", reg, (retries - 1) * 10);
+	if (!heap_size) {
+		dev_err(&dev_priv->pdev->dev,
+			"Cannot initialise IPC channels without a firmware heap\n");
+		return -EIO;
 	}
+
+	/* Must be at least 0x1000 bytes */
+	heap_size = (heap_size < 0x1000) ? 0x1000 : heap_size;
+
+	if (heap_size > 0x400000) {
+		dev_info(&dev_priv->pdev->dev,
+			 "Firmware heap request size too big (%ukb)\n",
+			 heap_size / 1024);
+		return -ENOMEM;
+	}
+
+	dev_info(&dev_priv->pdev->dev, "Firmware requested heap size: %ukb\n",
+		 heap_size / 1024);
+
+	dev_priv->heap = isp_mem_create(dev_priv, FTHD_MEM_HEAP, heap_size);
+	if (!dev_priv->heap)
+		return -ENOMEM;
+
+	FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
+
+	/* Set IPC queue base addr */
+	FTHD_ISP_REG_WRITE(dev_priv->ipc_queue->offset, ISP_FW_QUEUE_CTRL);
+
+	FTHD_ISP_REG_WRITE(FTHD_MEM_FW_SIZE, ISP_FW_SIZE);
+
+	FTHD_ISP_REG_WRITE(0x10000000 - FTHD_MEM_FW_SIZE, ISP_FW_HEAP_SIZE);
+
+	FTHD_ISP_REG_WRITE(dev_priv->heap->offset, ISP_FW_HEAP_ADDR);
+
+	FTHD_ISP_REG_WRITE(dev_priv->heap->size, ISP_FW_HEAP_SIZE2);
+
+	/* Set FW args */
+	dev_priv->fw_args = isp_mem_create(dev_priv, FTHD_MEM_FW_ARGS, sizeof(struct isp_fw_args));
+	if (!dev_priv->fw_args)
+		return -ENOMEM;
+
+	fw_args_data.__unknown = 2;
+	fw_args_data.fw_arg = 0;
+	fw_args_data.full_stats_mode = 0;
+
+	FTHD_S2_MEMCPY_TOIO(dev_priv->fw_args->offset, &fw_args_data, sizeof(fw_args_data));
+
+	FTHD_ISP_REG_WRITE(dev_priv->fw_args->offset, ISP_REG_C301C);
+
+	FTHD_ISP_REG_WRITE(0x10, ISP_REG_41020);
+
+	for (retries = 0; retries < 1000; retries++) {
+		reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+		if ((reg & 0xf0) > 0)
+			break;
+		mdelay(10);
+	}
+
+	if (retries >= 1000) {
+		dev_info(&dev_priv->pdev->dev, "Init failed! No second int\n");
+		return -EIO;
+	}
+
+	dev_info(&dev_priv->pdev->dev, "ISP second int after %dms\n",
+		 (retries - 1) * 10);
+
+	offset = FTHD_ISP_REG_READ(ISP_FW_CHAN_CTRL);
+	dev_info(&dev_priv->pdev->dev, "Channel description table at %08x\n", offset);
+	ret = isp_fill_channel_info(dev_priv, offset, num_channels);
+	if (ret)
+		return ret;
+
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_debug);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_h2t);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_buf_t2h);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_shared_malloc);
+	fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io_t2h);
+
+	FTHD_ISP_REG_WRITE(0x8042006, ISP_FW_HEAP_SIZE);
+
+	for (retries = 0; retries < 1000; retries++) {
+		reg = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
+		if (!reg)
+			break;
+		mdelay(10);
+	}
+
+	if (retries >= 1000) {
+		dev_info(&dev_priv->pdev->dev, "Init failed! No magic value\n");
+		return -EIO;
+	}
+	dev_info(&dev_priv->pdev->dev, "magic value: %08x after %d ms\n", reg, (retries - 1) * 10);
 
 	return 0;
 }
