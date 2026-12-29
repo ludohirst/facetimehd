@@ -161,8 +161,6 @@ static int isp_load_firmware(struct fthd_private *dev_priv)
 		dev_err(&dev_priv->pdev->dev,
 			"Misaligned firmware memory object (offset: %lu)\n",
 			dev_priv->firmware->offset);
-		isp_mem_destroy(dev_priv->firmware);
-		dev_priv->firmware = NULL;
 		ret = -EBUSY;
 		goto out;
 	}
@@ -204,6 +202,13 @@ static void isp_free_channel_info(struct fthd_private *priv)
 	kfree(priv->channels);
 	priv->channels = NULL;
 	priv->num_channels = 0;
+	priv->channel_terminal = NULL;
+	priv->channel_io = NULL;
+	priv->channel_debug = NULL;
+	priv->channel_buf_h2t = NULL;
+	priv->channel_buf_t2h = NULL;
+	priv->channel_shared_malloc = NULL;
+	priv->channel_io_t2h = NULL;
 }
 
 static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const char *name)
@@ -227,7 +232,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int 
 
 	dev_priv->channels = kzalloc(num_channels * sizeof(struct fw_channel *), GFP_KERNEL);
 	if (!dev_priv->channels)
-		goto out;
+		return -ENOMEM;
 
 	dev_priv->num_channels = num_channels;
 
@@ -236,7 +241,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int 
 
 		chan = kzalloc(sizeof(struct fw_channel), GFP_KERNEL);
 		if (!chan)
-			goto out;
+			return -ENOMEM;
 
 		dev_priv->channels[i] = chan;
 
@@ -245,7 +250,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int 
 
 		chan->name = kstrdup(info.name, GFP_KERNEL);
 		if (!chan->name)
-			goto out;
+			return -ENOMEM;
 
 		chan->type = info.type;
 		chan->source = info.source;
@@ -268,12 +273,9 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int 
 	    || !dev_priv->channel_buf_h2t || !dev_priv->channel_buf_t2h
 	    || !dev_priv->channel_io_t2h) {
 		dev_err(&dev_priv->pdev->dev, "did not find all of the required channels\n");
-		goto out;
+		return -EIO;
 	}
 	return 0;
-out:
-	isp_free_channel_info(dev_priv);
-	return -ENOMEM;
 }
 
 static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,
@@ -456,14 +458,10 @@ static int fthd_isp_cmd_powerdown(struct fthd_private *dev_priv)
 	return fthd_isp_cmd(dev_priv, CISP_CMD_POWER_DOWN, NULL, 0, NULL);
 }
 
-static void isp_free_mem(struct fthd_private *dev_priv)
+static void isp_free_set_file(struct fthd_private *dev_priv)
 {
 	isp_mem_destroy(dev_priv->set_file);
-	isp_mem_destroy(dev_priv->fw_args);
-	isp_mem_destroy(dev_priv->heap);
-	isp_mem_destroy(dev_priv->ipc_queue);
-	isp_mem_destroy(dev_priv->firmware);
-	kfree(dev_priv->mem);
+	dev_priv->set_file = NULL;
 }
 
 int isp_powerdown(struct fthd_private *dev_priv)
@@ -486,6 +484,23 @@ int isp_powerdown(struct fthd_private *dev_priv)
 		return -EIO;
 	}
 	return 0;
+}
+
+/* The firmware queue, heap and argument objects belong to one ISP boot. */
+void isp_release_resources(struct fthd_private *dev_priv)
+{
+	isp_free_channel_info(dev_priv);
+	isp_free_set_file(dev_priv);
+	isp_mem_destroy(dev_priv->fw_args);
+	dev_priv->fw_args = NULL;
+	isp_mem_destroy(dev_priv->heap);
+	dev_priv->heap = NULL;
+	isp_mem_destroy(dev_priv->ipc_queue);
+	dev_priv->ipc_queue = NULL;
+	isp_mem_destroy(dev_priv->firmware);
+	dev_priv->firmware = NULL;
+	kfree(dev_priv->mem);
+	dev_priv->mem = NULL;
 }
 
 int isp_uninit(struct fthd_private *dev_priv)
@@ -514,8 +529,7 @@ int isp_uninit(struct fthd_private *dev_priv)
 	FTHD_ISP_REG_WRITE(0, 0xc0024);
 
 	FTHD_ISP_REG_WRITE(0xffffffff, ISP_IRQ_CLEAR);
-	isp_free_channel_info(dev_priv);
-	isp_free_mem(dev_priv);
+	isp_release_resources(dev_priv);
 	return 0;
 }
 
@@ -1379,11 +1393,11 @@ int isp_init(struct fthd_private *dev_priv)
 
 	ret = isp_mem_init(dev_priv);
 	if (ret)
-		goto fail_mem;
+		return ret;
 
 	ret = isp_load_firmware(dev_priv);
 	if (ret)
-		goto fail_mem;
+		return ret;
 
 	pci_set_power_state(dev_priv->pdev, PCI_D0);
 	mdelay(10);
@@ -1411,6 +1425,7 @@ int isp_init(struct fthd_private *dev_priv)
 
 	FTHD_ISP_REG_WRITE(0x80000000, ISP_REG_40008);
 	FTHD_ISP_REG_WRITE(0x1, ISP_REG_40004);
+	dev_priv->isp_started = true;
 
 	for (retries = 0; retries < 1000; retries++) {
 		reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
@@ -1421,8 +1436,7 @@ int isp_init(struct fthd_private *dev_priv)
 
 	if (retries >= 1000) {
 		dev_info(&dev_priv->pdev->dev, "Init failed! No wake signal\n");
-		ret = -EIO;
-		goto fail;
+		return -EIO;
 	}
 
 	dev_info(&dev_priv->pdev->dev, "ISP woke up after %dms\n",
@@ -1440,15 +1454,12 @@ int isp_init(struct fthd_private *dev_priv)
 	if (num_channels > 32) {
 		dev_info(&dev_priv->pdev->dev, "Too many IPC channels: %u\n",
 			 num_channels);
-		ret = -EIO;
-		goto fail;
+		return -EIO;
 	}
 
 	dev_priv->ipc_queue = isp_mem_create(dev_priv, FTHD_MEM_FW_QUEUE, queue_size);
-	if (!dev_priv->ipc_queue) {
-		ret = -ENOMEM;
-		goto fail;
-	}
+	if (!dev_priv->ipc_queue)
+		return -ENOMEM;
 
 	/* Firmware heap max size is 4mb */
 	heap_size = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
@@ -1469,18 +1480,15 @@ int isp_init(struct fthd_private *dev_priv)
 			dev_info(&dev_priv->pdev->dev,
 				 "Firmware heap request size too big (%ukb)\n",
 				 heap_size / 1024);
-			ret = -ENOMEM;
-			goto fail;
+			return -ENOMEM;
 		}
 
 		dev_info(&dev_priv->pdev->dev, "Firmware requested heap size: %ukb\n",
 			 heap_size / 1024);
 
 		dev_priv->heap = isp_mem_create(dev_priv, FTHD_MEM_HEAP, heap_size);
-		if (!dev_priv->heap) {
-			ret = -ENOMEM;
-			goto fail;
-		}
+		if (!dev_priv->heap)
+			return -ENOMEM;
 
 		FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
 
@@ -1497,10 +1505,8 @@ int isp_init(struct fthd_private *dev_priv)
 
 		/* Set FW args */
 		dev_priv->fw_args = isp_mem_create(dev_priv, FTHD_MEM_FW_ARGS, sizeof(struct isp_fw_args));
-		if (!dev_priv->fw_args) {
-			ret = -ENOMEM;
-			goto fail;
-		}
+		if (!dev_priv->fw_args)
+			return -ENOMEM;
 
 		fw_args_data.__unknown = 2;
 		fw_args_data.fw_arg = 0;
@@ -1521,8 +1527,7 @@ int isp_init(struct fthd_private *dev_priv)
 
 		if (retries >= 1000) {
 			dev_info(&dev_priv->pdev->dev, "Init failed! No second int\n");
-			ret = -EIO;
-			goto fail;
+			return -EIO;
 		}
 
 		dev_info(&dev_priv->pdev->dev, "ISP second int after %dms\n",
@@ -1532,7 +1537,7 @@ int isp_init(struct fthd_private *dev_priv)
 		dev_info(&dev_priv->pdev->dev, "Channel description table at %08x\n", offset);
 		ret = isp_fill_channel_info(dev_priv, offset, num_channels);
 		if (ret)
-			goto fail;
+			return ret;
 
 		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
 		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
@@ -1553,19 +1558,10 @@ int isp_init(struct fthd_private *dev_priv)
 
 		if (retries >= 1000) {
 			dev_info(&dev_priv->pdev->dev, "Init failed! No magic value\n");
-			ret = -EIO;
-			goto fail;
+			return -EIO;
 		}
 		dev_info(&dev_priv->pdev->dev, "magic value: %08x after %d ms\n", reg, (retries - 1) * 10);
 	}
 
 	return 0;
-
-fail:
-	isp_uninit(dev_priv);
-	return ret;
-fail_mem:
-	/* The ISP hasn't been started yet, there is nothing to shut down */
-	isp_free_mem(dev_priv);
-	return ret;
 }
