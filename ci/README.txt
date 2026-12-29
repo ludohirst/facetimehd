@@ -14,3 +14,53 @@ ci/build.sh for the running kernel or pass one or more kernel build directories.
 
 Each build starts in a temporary directory and checks the module name, kernel
 release, PCI ID and firmware declaration. Nothing is installed or loaded.
+
+Experimental Fedora 45 akmod
+
+Download facetimehd-pm-fedora45-x86_64 from a successful runtime-pm-dev
+push and unpack it in an empty directory. Or build it from a clean checkout.
+
+    podman build --target akmod -f ci/Dockerfile \
+        --build-arg "SNAPSHOT=$(git log -1 --format=%ct.git%h --abbrev=12)" \
+        --output type=local,dest=rpms .
+
+The container builds and signs modules for both test kernels, checks which
+copy is selected and removes the test packages. Only the two unsigned RPMs
+and their checksums are exported. The MacBook builds its own kernel modules
+using its existing akmods signing setup.
+
+Use a Fedora 45 x86_64 MacBook with a working camera and matching kernel
+headers. Keep the original driver, firmware and macbook12-camera-config
+installed. Record the original module path before installing anything.
+
+    rpm -q "kernel-devel-$(uname -r)"
+    modinfo -n facetimehd
+
+From the directory containing SHA256SUMS and the two RPMs, run
+
+    sha256sum -c SHA256SUMS &&
+    sudo dnf install ./akmod-facetimehd-pm-*.rpm ./facetimehd-pm-*.rpm
+
+Wait for the background build to finish, then check the current kernel.
+
+    sudo akmods --force --akmod facetimehd-pm --kernels "$(uname -r)"
+    rpm -q "kmod-facetimehd-pm-$(uname -r)"
+    modinfo -n facetimehd
+
+Only reboot if the build succeeded and the path contains extra/facetimehd-pm/.
+After reboot these versions should match. Check that the camera captures video.
+
+    cat /sys/module/facetimehd/version
+    rpm -q --qf '%{VERSION}-%{RELEASE}\n' akmod-facetimehd-pm
+
+The RPMs leave power/control and the existing suspend helper alone.
+The helper unloads an idle camera before S3, so a normal lid test still
+exercises the workaround.
+
+To roll back, close camera apps and remove the test packages. DNF should
+also remove their per-kernel kmods. Check the transaction before accepting.
+
+    sudo dnf remove --no-autoremove akmod-facetimehd-pm facetimehd-pm
+    modinfo -n facetimehd
+
+Check the original path is back for this kernel, then reboot.

@@ -1,0 +1,67 @@
+%global kmodname facetimehd-pm
+%global debug_package %{nil}
+%global AkmodsBuildRequires elfutils-libelf-devel, gcc, kmod, make
+
+Name:           %{kmodname}-kmod
+Version:        0.1
+Release:        1.@SNAPSHOT@%{?dist}
+Summary:        Experimental FaceTime HD runtime power management driver
+License:        GPL-2.0-only
+URL:            https://github.com/ludohirst/facetimehd
+Source0:        %{kmodname}.tar.gz
+ExclusiveArch:  x86_64
+BuildRequires:  elfutils-libelf-devel, gcc, kmod, kmodtool, make
+
+%{expand:%(kmodtool --target %{_target_cpu} --kmodname %{kmodname} --akmod %{?kernels:--for-kernels "%{kernels}"})}
+
+%description
+Build the experimental FaceTime HD driver alongside the regular driver.
+The camera firmware and boot configuration are supplied separately.
+
+%if "%{?kernels}" == ""
+%package -n %{kmodname}
+Summary:        Prefer the experimental FaceTime HD module when available
+Provides:       %{kmodname}-kmod-common = %{version}-%{release}
+
+%description -n %{kmodname}
+Select the test module on kernels where it has been built.
+%endif
+
+%prep
+%{?kmodtool_check}
+%setup -q -c -n %{kmodname}
+
+%build
+%if "%{?kernels}" != ""
+set -- %{kernel_versions}
+test "$#" = 1 || { echo 'Build one kernel per akmods invocation.' >&2; exit 1; }
+case "${1%___*}" in
+    *.fc45.x86_64) ;;
+    *) echo 'Expected a Fedora 45 x86_64 kernel.' >&2; exit 1 ;;
+esac
+# Identify the running copy via /sys/module/facetimehd/version.
+echo 'MODULE_VERSION("%{version}-%{release}");' >> fthd_drv.c
+make %{?_smp_mflags} -C "${1#*___}" M="$PWD" modules
+test "$(modinfo -F vermagic facetimehd.ko | cut -d' ' -f1)" = "${1%___*}"
+%endif
+
+%install
+%if "%{?kernels}" == ""
+install -d "%{buildroot}%{_prefix}/lib/depmod.d"
+echo 'override facetimehd * extra/%{kmodname}' > "%{buildroot}%{_prefix}/lib/depmod.d/%{kmodname}.conf"
+%{akmod_install}
+%else
+set -- %{kernel_versions}
+install -Dm0644 facetimehd.ko \
+    "%{buildroot}%{kmodinstdir_prefix}${1%___*}%{kmodinstdir_postfix}facetimehd.ko"
+%endif
+
+%if "%{?kernels}" == ""
+%files -n %{kmodname}
+%license LICENSE
+%{_prefix}/lib/depmod.d/%{kmodname}.conf
+%endif
+
+%changelog
+* Tue Dec 29 2026 Ludo Hirst - 0.1-1
+- Test the runtime PM driver alongside the regular FaceTime HD module.

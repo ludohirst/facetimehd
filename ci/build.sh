@@ -28,5 +28,8 @@ for headers in "$@"; do
     [[ $(modinfo -F name "$module") == facetimehd ]]
     modinfo -F alias "$module" | grep -Fx 'pci:v000014E4d00001570sv*sd*bc*sc*i*'
     modinfo -F firmware "$module" | grep -Fx 'facetimehd/firmware.bin'
+    if [[ -n ${MODULE_OUT:-} ]]; then
+        install -Dm0644 "$module" "$MODULE_OUT/$release/extra/facetimehd/facetimehd.ko"
+    fi
     echo "Verified facetimehd.ko for $release"
 done
