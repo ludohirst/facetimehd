@@ -237,7 +237,7 @@ void fthd_camera_abort(struct fthd_private *dev_priv)
 	pci_clear_master(dev_priv->pdev);
 	for (i = 0; i < dev_priv->num_channels; i++)
 		wake_up_interruptible_all(&dev_priv->channels[i]->wq);
-	if (smp_load_acquire(&dev_priv->queue_ready))
+	if (smp_load_acquire(&dev_priv->queue_ready) && atomic_read(&dev_priv->users))
 		vb2_queue_error(&dev_priv->vb2_queue);
 }
 
@@ -547,6 +547,10 @@ static int fthd_hw_up(struct fthd_private *dev_priv)
 	ret = fthd_firmware_start(dev_priv);
 	if (ret)
 		goto fail;
+	if (!READ_ONCE(dev_priv->irq_enabled)) {
+		ret = -EIO;
+		goto fail;
+	}
 
 	dev_priv->hw_active = true;
 	return 0;
@@ -565,6 +569,41 @@ static void fthd_hw_down(struct fthd_private *dev_priv)
 	dev_priv->hw_active = false;
 	fthd_stop_firmware(dev_priv);
 	fthd_hw_release(dev_priv);
+}
+
+/* With power/control=on a failed transport may never autosuspend. Recover
+ * on the next open, once all users of the previous firmware have gone.
+ */
+int fthd_camera_get(struct fthd_private *dev_priv)
+{
+	struct device *dev = &dev_priv->pdev->dev;
+	int ret;
+
+	lockdep_assert_held(&dev_priv->vb2_queue_lock);
+	ret = fthd_pm_resume_and_get(dev);
+	if (ret < 0)
+		return ret;
+
+	if (READ_ONCE(dev_priv->irq_enabled)) {
+		/* Runtime PM may already have restarted the ISP after a fault. */
+		if (!atomic_read(&dev_priv->users) && dev_priv->vb2_queue.error)
+			vb2_queue_release(&dev_priv->vb2_queue);
+		return 0;
+	}
+
+	if (atomic_read(&dev_priv->users)) {
+		ret = -EIO;
+	} else {
+		fthd_hw_down(dev_priv);
+		/* Clear any queue error reported by the last IRQ worker. */
+		vb2_queue_release(&dev_priv->vb2_queue);
+		ret = fthd_hw_up(dev_priv);
+	}
+	if (ret) {
+		pm_runtime_mark_last_busy(dev);
+		pm_runtime_put_autosuspend(dev);
+	}
+	return ret;
 }
 
 static int fthd_pci_probe(struct pci_dev *pdev,

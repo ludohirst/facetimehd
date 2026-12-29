@@ -157,5 +157,6 @@ struct fthd_private {
 };
 
 void fthd_camera_abort(struct fthd_private *dev_priv);
+int fthd_camera_get(struct fthd_private *dev_priv);
 
 #endif
