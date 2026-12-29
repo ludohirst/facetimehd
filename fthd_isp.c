@@ -48,6 +48,9 @@ struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
 	struct resource *root = dev_priv->mem;
 	int ret;
 
+	if (!size || size > dev_priv->s2_mem_len)
+		return NULL;
+
 	obj = kzalloc(sizeof(struct isp_mem_obj), GFP_KERNEL);
 	if (!obj)
 		return NULL;
@@ -285,6 +288,14 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, u32 
 	return 0;
 }
 
+/* The ISP may still own a command whose completion we never observed. */
+static void isp_defer_command(struct fthd_private *dev_priv, struct isp_mem_obj *request)
+{
+	spin_lock_irq(&dev_priv->io_lock);
+	list_add(&request->link, &dev_priv->deferred_cmds);
+	spin_unlock_irq(&dev_priv->io_lock);
+}
+
 static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,
 			int request_len, int *response_len)
 {
@@ -322,22 +333,18 @@ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds comman
 	if (ret)
 		goto out;
 
-	if (entry == (u32)-1) {
-		ret = -EIO;
-		goto out;
+	if (entry == (u32)-1 || command == CISP_CMD_POWER_DOWN) {
+		/* POWER_DOWN completes via a register, not the command ring. */
+		isp_defer_command(dev_priv, request);
+		return entry == (u32)-1 ? -EIO : 0;
 	}
 
-	if (command == CISP_CMD_POWER_DOWN) {
-		/* powerdown doesn't seem to generate a response */
-		ret = 0;
-		goto out;
-	}
-
-        ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_io, entry, 2000);
+	ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_io, entry, 2000);
 	if (ret) {
 		if (response_len)
 			*response_len = 0;
-		goto out;
+		isp_defer_command(dev_priv, request);
+		return ret;
 	}
 
 	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(struct isp_cmd_hdr));
@@ -398,15 +405,16 @@ int fthd_isp_debug_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command
 		goto out;
 
 	if (entry == (u32)-1) {
-		ret = -EIO;
-		goto out;
+		isp_defer_command(dev_priv, request);
+		return -EIO;
 	}
 
-        ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_debug, entry, 20000);
+	ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_debug, entry, 20000);
 	if (ret) {
 		if (response_len)
 			*response_len = 0;
-		goto out;
+		isp_defer_command(dev_priv, request);
+		return ret;
 	}
 
 	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(struct isp_cmd_hdr));
@@ -473,24 +481,19 @@ static void isp_free_set_file(struct fthd_private *dev_priv)
 
 int isp_powerdown(struct fthd_private *dev_priv)
 {
-	int retries;
-	u32 reg;
+	int retries, ret;
 
 	FTHD_ISP_REG_WRITE(0xf7fbdff9, 0xc3000);
-	fthd_isp_cmd_powerdown(dev_priv);
+	ret = fthd_isp_cmd_powerdown(dev_priv);
+	if (ret)
+		return ret;
 
 	for (retries = 0; retries < 100; retries++) {
-		reg = FTHD_ISP_REG_READ(0xc3000);
-		if (reg == 0x8042006)
-			break;
-		mdelay(10);
+		if (FTHD_ISP_REG_READ(0xc3000) == 0x8042006)
+			return 0;
+		msleep(10);
 	}
-
-	if (retries >= 100) {
-		dev_info(&dev_priv->pdev->dev, "deinit failed!\n");
-		return -EIO;
-	}
-	return 0;
+	return -ETIMEDOUT;
 }
 
 static void isp_free_allocs(struct list_head *head)
@@ -507,6 +510,7 @@ static void isp_free_allocs(struct list_head *head)
 void isp_release_resources(struct fthd_private *dev_priv)
 {
 	isp_free_allocs(&dev_priv->shared_allocs);
+	isp_free_allocs(&dev_priv->deferred_cmds);
 	isp_free_channel_info(dev_priv);
 	isp_free_set_file(dev_priv);
 	isp_mem_destroy(dev_priv->fw_args);
@@ -547,6 +551,8 @@ int isp_uninit(struct fthd_private *dev_priv)
 	FTHD_ISP_REG_WRITE(0, 0xc0024);
 
 	FTHD_ISP_REG_WRITE(0xffffffff, ISP_IRQ_CLEAR);
+	/* Flush the reset before releasing any memory owned by firmware. */
+	FTHD_ISP_REG_READ(ISP_IRQ_ENABLE);
 	isp_release_resources(dev_priv);
 	return 0;
 }
@@ -647,8 +653,10 @@ int fthd_isp_cmd_set_loadfile(struct fthd_private *dev_priv)
 		return 0;
 	}
 
-	/* Firmware memory is preallocated at init time */
-	BUG_ON(dev_priv->set_file);
+	if (dev_priv->set_file) {
+		release_firmware(fw);
+		return -EBUSY;
+	}
 
 	file = isp_mem_create(dev_priv, FTHD_MEM_SET_FILE, fw->size);
 	if (!file) {
