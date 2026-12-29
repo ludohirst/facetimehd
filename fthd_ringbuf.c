@@ -76,24 +76,28 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
 	spin_lock_irq(&chan->lock);
 	entry = get_entry_addr(dev_priv, chan, chan->ringbuf.idx);
 
-	if (++chan->ringbuf.idx >= chan->size)
-		chan->ringbuf.idx = 0;
-
 	if (!(FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0)) {
 		spin_unlock_irq(&chan->lock);
 		return -EAGAIN;
 	}
 
+	/* Publish the entry and ring the doorbell only while the ISP is live. */
+	spin_lock(&dev_priv->io_lock);
+	if (!dev_priv->irq_enabled) {
+		spin_unlock(&dev_priv->io_lock);
+		spin_unlock_irq(&chan->lock);
+		return -EIO;
+	}
 	FTHD_S2_MEM_WRITE(request_size, entry + FTHD_RINGBUF_REQUEST_SIZE);
 	FTHD_S2_MEM_WRITE(response_size, entry + FTHD_RINGBUF_RESPONSE_SIZE);
 	wmb();
 	FTHD_S2_MEM_WRITE(data_offset | (chan->type == 0 ? 0 : 1),
 			  entry + FTHD_RINGBUF_ADDRESS_FLAGS);
-	spin_unlock_irq(&chan->lock);
-
-	spin_lock_irq(&dev_priv->io_lock);
+	if (++chan->ringbuf.idx >= chan->size)
+		chan->ringbuf.idx = 0;
 	FTHD_ISP_REG_WRITE(0x10 << chan->source, ISP_REG_41020);
-	spin_unlock_irq(&dev_priv->io_lock);
+	spin_unlock(&dev_priv->io_lock);
+	spin_unlock_irq(&chan->lock);
 	if (entryp)
 		*entryp = entry;
 	return 0;
@@ -124,9 +128,17 @@ out:
 
 int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *chan, u32 entry, int timeout)
 {
-	if (wait_event_interruptible_timeout(chan->wq,
-					     (FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0),
-		msecs_to_jiffies(timeout)) <= 0) {
+	long ret;
+
+	ret = wait_event_interruptible_timeout(chan->wq,
+			!READ_ONCE(dev_priv->irq_enabled) ||
+			((FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^
+			 (chan->type != 0)), msecs_to_jiffies(timeout));
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		return -EIO;
+	if (ret < 0)
+		return ret;
+	if (!ret) {
 		dev_err(&dev_priv->pdev->dev, "%s: timeout\n", chan->name);
 		fthd_channel_ringbuf_dump(dev_priv, chan);
 		return -ETIMEDOUT;
