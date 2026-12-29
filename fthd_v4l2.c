@@ -65,6 +65,10 @@ static int fthd_buffer_queue_setup(
 	unsigned int i, allocated, slots, limit;
 	bool create = *nplanes != 0;
 
+	/* A read or poll may have been waiting for the lock at disconnect. */
+	if (!dev_priv->v4l2_dev.dev)
+		return -ENODEV;
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)
 	allocated = vb2_get_num_buffers(vq);
 	slots = vq->max_num_buffers;
@@ -137,129 +141,153 @@ static int fthd_buffer_queue_setup(
 	return 0;
 }
 
-static void fthd_buffer_cleanup(struct vb2_buffer *vb)
+/* The queue lock serializes user operations. The IRQ worker also owns
+ * queued buffers, so use buffer_lock for context state and completion.
+ */
+static struct h2t_buf_ctx *fthd_find_buffer(struct fthd_private *dev_priv,
+					     struct vb2_buffer *vb)
 {
-	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
-	struct h2t_buf_ctx *ctx = NULL;
 	int i;
 
-	pr_debug("%p\n", vb);
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		if (dev_priv->h2t_bufs[i].vb == vb) {
-			ctx = dev_priv->h2t_bufs + i;
-			break;
-		};
-	}
-	if (!ctx || ctx->state == BUF_FREE)
-		return;
+	for (i = 0; i < FTHD_BUFFERS; i++)
+		if (dev_priv->h2t_bufs[i].vb == vb)
+			return &dev_priv->h2t_bufs[i];
+	return NULL;
+}
 
-	ctx->state = BUF_FREE;
-	ctx->vb = NULL;
-	isp_mem_destroy(ctx->dma_desc_obj);
-	for(i = 0; i < dev_priv->fmt.planes; i++) {
+static void fthd_free_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx)
+{
+	int i;
+
+	for (i = 0; i < dev_priv->fmt.planes; i++) {
 		iommu_free(dev_priv, ctx->plane[i]);
 		ctx->plane[i] = NULL;
 	}
+	isp_mem_destroy(ctx->dma_desc_obj);
 	ctx->dma_desc_obj = NULL;
+	ctx->state = BUF_FREE;
+	ctx->vb = NULL;
 }
 
-static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx)
+static void fthd_buffer_cleanup(struct vb2_buffer *vb)
+{
+	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
+	struct h2t_buf_ctx *ctx;
+
+	mutex_lock(&dev_priv->buffer_lock);
+	ctx = fthd_find_buffer(dev_priv, vb);
+	if (ctx)
+		fthd_free_buffer(dev_priv, ctx);
+	mutex_unlock(&dev_priv->buffer_lock);
+}
+
+static void fthd_complete_buffer(struct h2t_buf_ctx *ctx, enum vb2_buffer_state state)
+{
+	ctx->state = BUF_ALLOC;
+	vb2_buffer_done(ctx->vb, state);
+}
+
+static void fthd_submit_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx)
 {
 	u32 entry;
 	int ret;
 
-	pr_debug("sending buffer %p size %ld, ctx %p\n", ctx->vb, sizeof(ctx->dma_desc_list), ctx);
-	FTHD_S2_MEMCPY_TOIO(ctx->dma_desc_obj->offset, &ctx->dma_desc_list, sizeof(ctx->dma_desc_list));
+	mutex_lock(&dev_priv->buffer_lock);
+	if (ctx->state != BUF_DRV_QUEUED)
+		goto out;
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		goto error;
+
+	/* The first completion can arrive before the firmware acknowledges
+	 * the send. Never republish the context after waiting for the reply.
+	 */
+	ctx->dma_desc_list.desc[0].tag = ++dev_priv->buffer_tag;
+	ctx->state = BUF_HW_QUEUED;
+	FTHD_S2_MEMCPY_TOIO(ctx->dma_desc_obj->offset, &ctx->dma_desc_list,
+			    sizeof(ctx->dma_desc_list));
 	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_buf_h2t,
 					ctx->dma_desc_obj->offset, 0x180, 0x30000000, &entry);
+	if (ret)
+		goto error;
+	mutex_unlock(&dev_priv->buffer_lock);
 
-	if (ret) {
-		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-		return ret;
-	}
-	return fthd_channel_wait_ready(dev_priv, dev_priv->channel_buf_h2t, entry, 2000);
+	ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_buf_h2t, entry, 2000);
+	if (!ret)
+		return;
+
+	/* The descriptor was posted. Stop DMA before returning its buffer. */
+	fthd_camera_abort(dev_priv);
+	mutex_lock(&dev_priv->buffer_lock);
+	if (ctx->state != BUF_HW_QUEUED)
+		goto out;
+error:
+	fthd_complete_buffer(ctx, VB2_BUF_STATE_ERROR);
+out:
+	mutex_unlock(&dev_priv->buffer_lock);
 }
 
 static void fthd_buffer_queue(struct vb2_buffer *vb)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
-	struct dma_descriptor_list *list;
-	struct h2t_buf_ctx *ctx = NULL;
+	struct h2t_buf_ctx *ctx;
 
-	int i;
-	pr_debug("vb = %p\n", vb);
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		if (dev_priv->h2t_bufs[i].vb == vb) {
-			ctx = dev_priv->h2t_bufs + i;
-			break;
-		};
-	}
-
-	if (!ctx)
+	mutex_lock(&dev_priv->buffer_lock);
+	ctx = fthd_find_buffer(dev_priv, vb);
+	if (WARN_ON_ONCE(!ctx || ctx->state != BUF_ALLOC)) {
+		mutex_unlock(&dev_priv->buffer_lock);
+		vb2_buffer_done(vb, VB2_BUF_STATE_ERROR);
 		return;
-
-	if (ctx->state != BUF_ALLOC)
-		return;
-
-	if (!vb->vb2_queue->streaming) {
-		ctx->state = BUF_DRV_QUEUED;
-	} else {
-		list = &ctx->dma_desc_list;
-		list->field0 = 1;
-		ctx->state = BUF_HW_QUEUED;
-		wmb();
-		pr_debug("%d: field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p\n", i, list->field0,
-			 list->desc[0].count, list->desc[0].pool, list->desc[0].addr0, list->desc[0].addr1, list->desc[0].tag, ctx->vb);
-
-		if (fthd_send_h2t_buffer(dev_priv, ctx)) {
-			vb2_buffer_done(vb, VB2_BUF_STATE_ERROR);
-			ctx->state = BUF_ALLOC;
-		}
 	}
-	return;
+	ctx->state = BUF_DRV_QUEUED;
+	mutex_unlock(&dev_priv->buffer_lock);
+
+	if (vb->vb2_queue->start_streaming_called)
+		fthd_submit_buffer(dev_priv, ctx);
 }
 
 static int fthd_buffer_prepare(struct vb2_buffer *vb)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
 	struct sg_table *sgtable;
-	struct h2t_buf_ctx *ctx = NULL;
+	struct h2t_buf_ctx *ctx;
 	struct dma_descriptor_list *dma_list;
-	int i;
+	int i, ret = 0;
 
-	pr_debug("%p\n", vb);
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		if (dev_priv->h2t_bufs[i].state == BUF_FREE ||
-		    (dev_priv->h2t_bufs[i].state == BUF_ALLOC && dev_priv->h2t_bufs[i].vb == vb)) {
-			ctx = dev_priv->h2t_bufs + i;
-			break;
-		}
+	mutex_lock(&dev_priv->buffer_lock);
+	ctx = fthd_find_buffer(dev_priv, vb);
+	if (ctx && ctx->state != BUF_ALLOC) {
+		ret = -EBUSY;
+		goto out;
 	}
-
-	if (!ctx)
-		return -ENOBUFS;
-
-	if (ctx->state == BUF_FREE) {
-		pr_debug("allocating new entry\n");
+	if (!ctx) {
+		ctx = fthd_find_buffer(dev_priv, NULL);
+		if (!ctx) {
+			ret = -ENOBUFS;
+			goto out;
+		}
 		ctx->dma_desc_obj = isp_mem_create(dev_priv, FTHD_MEM_BUFFER, 0x180);
-		if (!ctx->dma_desc_obj)
-			return -ENOMEM;
-
+		if (!ctx->dma_desc_obj) {
+			ret = -ENOMEM;
+			goto out;
+		}
 		ctx->vb = vb;
 		ctx->state = BUF_ALLOC;
 
-		for(i = 0; i < dev_priv->fmt.planes; i++) {
-		  sgtable = vb2_dma_sg_plane_desc(vb, i);
-		  ctx->plane[i] = iommu_allocate_sgtable(dev_priv, sgtable);
-		  if(!ctx->plane[i])
-			  goto err_free;
+		for (i = 0; i < dev_priv->fmt.planes; i++) {
+			sgtable = vb2_dma_sg_plane_desc(vb, i);
+			ctx->plane[i] = iommu_allocate_sgtable(dev_priv, sgtable);
+			if (!ctx->plane[i]) {
+				fthd_free_buffer(dev_priv, ctx);
+				ret = -ENOMEM;
+				goto out;
+			}
 		}
 	}
 
 	vb2_set_plane_payload(vb, 0, dev_priv->fmt.fmt.sizeimage);
 
 	dma_list = &ctx->dma_desc_list;
-	memset(dma_list, 0, 0x180);
+	memset(dma_list, 0, sizeof(*dma_list));
 
 	dma_list->field0 = 1;
 	dma_list->count = 1;
@@ -275,120 +303,106 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
 		dma_list->desc[0].addr2 = ((ctx->plane[2]->offset << 12) | 0xc0000000) +
 		ctx->plane[2]->byte_offset;
 
-	dma_list->desc[0].tag = (u64)ctx;
-	init_waitqueue_head(&ctx->wq);
-	return 0;
-
-err_free:
-	for(i = 0; i < dev_priv->fmt.planes; i++) {
-		iommu_free(dev_priv, ctx->plane[i]);
-		ctx->plane[i] = NULL;
-	}
-	isp_mem_destroy(ctx->dma_desc_obj);
-	ctx->dma_desc_obj = NULL;
-	ctx->vb = NULL;
-	ctx->state = BUF_FREE;
-	return -ENOMEM;
+out:
+	mutex_unlock(&dev_priv->buffer_lock);
+	return ret;
 }
 
-void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size)
+int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size)
 {
 	struct dma_descriptor_list list;
-	struct h2t_buf_ctx *ctx;
-	int i;
+	unsigned int i, j;
 
 	FTHD_S2_MEMCPY_FROMIO(&list, offset, sizeof(list));
+	if (list.count > ARRAY_SIZE(list.desc)) {
+		dev_err_ratelimited(&dev_priv->pdev->dev,
+				    "Invalid buffer count %u\n", list.count);
+		return -EINVAL;
+	}
 
-	for(i = 0; i < list.count; i++) {
-		ctx = (struct h2t_buf_ctx *)list.desc[i].tag;
-		pr_debug("%d: field0: %d, count %d, pool %d, addr0 0x%08x, addr1 0x%08x tag 0x%08llx vb = %p, ctx = %p\n", i, list.field0,
-			 list.desc[i].count, list.desc[i].pool, list.desc[i].addr0, list.desc[i].addr1, list.desc[i].tag, ctx->vb, ctx);
+	/* The firmware echoes our tag. Ignore stale and duplicate returns. */
+	mutex_lock(&dev_priv->buffer_lock);
+	for (i = 0; i < list.count; i++) {
+		for (j = 0; j < FTHD_BUFFERS; j++) {
+			struct h2t_buf_ctx *ctx = &dev_priv->h2t_bufs[j];
+			struct vb2_v4l2_buffer *vbuf;
 
-		if (ctx->state == BUF_HW_QUEUED || ctx->state == BUF_DRV_QUEUED) {
-			struct vb2_v4l2_buffer *vbuf = to_vb2_v4l2_buffer(ctx->vb);
+			if (ctx->state != BUF_HW_QUEUED ||
+			    ctx->dma_desc_list.desc[0].tag != list.desc[i].tag)
+				continue;
 
+			vbuf = to_vb2_v4l2_buffer(ctx->vb);
 			vbuf->sequence = dev_priv->sequence++;
 			vbuf->vb2_buf.timestamp = ktime_get_ns();
 			vbuf->field = V4L2_FIELD_NONE;
-
-			ctx->state = BUF_ALLOC;
-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_DONE);
+			fthd_complete_buffer(ctx, VB2_BUF_STATE_DONE);
+			break;
 		}
-
 	}
+	mutex_unlock(&dev_priv->buffer_lock);
+	return 0;
+}
+
+static void fthd_return_buffers(struct fthd_private *dev_priv, enum vb2_buffer_state state)
+{
+	int i;
+
+	mutex_lock(&dev_priv->buffer_lock);
+	for (i = 0; i < FTHD_BUFFERS; i++) {
+		struct h2t_buf_ctx *ctx = &dev_priv->h2t_bufs[i];
+
+		if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED)
+			fthd_complete_buffer(ctx, state);
+	}
+	mutex_unlock(&dev_priv->buffer_lock);
 }
 
 static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vq);
-	struct h2t_buf_ctx *ctx;
 	int i, ret;
 
-	pr_debug("count = %d\n", count);
 	dev_priv->sequence = 0;
-
 	ret = fthd_start_channel(dev_priv, 0);
-	if (ret) {
-		/* vb2 owns the buffers again if the queue never starts. */
-		for (i = 0; i < FTHD_BUFFERS; i++) {
-			ctx = dev_priv->h2t_bufs + i;
-			if (ctx->state != BUF_DRV_QUEUED)
-				continue;
-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_QUEUED);
-			ctx->state = BUF_ALLOC;
-		}
-		return ret;
+	if (ret)
+		goto fail;
+
+	/* Starting the channel resets the ISP. */
+	ret = v4l2_ctrl_handler_setup(&dev_priv->v4l2_ctrl_handler);
+	if (ret)
+		dev_warn_ratelimited(&dev_priv->pdev->dev,
+				     "Failed to restore camera controls (%d)\n", ret);
+	if (!READ_ONCE(dev_priv->irq_enabled) || ret == -ETIMEDOUT) {
+		fthd_camera_abort(dev_priv);
+		ret = -EIO;
+		goto fail;
 	}
 
-	/* Starting the channel resets the ISP, so push the control values down. */
-	v4l2_ctrl_handler_setup(&dev_priv->v4l2_ctrl_handler);
-
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		ctx = dev_priv->h2t_bufs + i;
-		if (ctx->state != BUF_DRV_QUEUED)
-			continue;
-
-		if (fthd_send_h2t_buffer(dev_priv, ctx)) {
-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
-			ctx->state = BUF_ALLOC;
-			continue;
-		}
-		ctx->state = BUF_HW_QUEUED;
-	}
+	for (i = 0; i < FTHD_BUFFERS; i++)
+		fthd_submit_buffer(dev_priv, &dev_priv->h2t_bufs[i]);
 	return 0;
+
+fail:
+	fthd_return_buffers(dev_priv, VB2_BUF_STATE_QUEUED);
+	return ret;
 }
 
 static void fthd_stop_streaming(struct vb2_queue *vq)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vq);
-	struct h2t_buf_ctx *ctx;
-	int ret, i;
+	int ret;
 
-	ret = fthd_stop_channel(dev_priv, 0);
-
-	/* Buffers never sent to the firmware will not come back from it */
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		ctx = dev_priv->h2t_bufs + i;
-		if (ctx->state == BUF_DRV_QUEUED) {
-			ctx->state = BUF_ALLOC;
-			vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
-		}
+	ret = READ_ONCE(dev_priv->irq_enabled) ? fthd_stop_channel(dev_priv, 0) : -EIO;
+	if (!ret && !wait_event_timeout(vq->done_wq,
+			!atomic_read(&vq->owned_by_drv_count) ||
+			!READ_ONCE(dev_priv->irq_enabled), msecs_to_jiffies(2000)))
+		ret = -ETIMEDOUT;
+	if (ret || !READ_ONCE(dev_priv->irq_enabled)) {
+		dev_warn(&dev_priv->pdev->dev, "Failed to drain camera buffers (%d)\n",
+			 ret ?: -EIO);
+		fthd_camera_abort(dev_priv);
 	}
-
-	if (!ret) {
-		pr_debug("waiting for buffers...\n");
-		vb2_wait_for_all_buffers(vq);
-		pr_debug("done\n");
-	} else {
-	    /* Firmware doesn't respond. */
-	    for(i = 0; i < FTHD_BUFFERS;i++) {
-		    ctx = dev_priv->h2t_bufs + i;
-		    if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED) {
-			    vb2_buffer_done(ctx->vb, VB2_BUF_STATE_ERROR);
-			    ctx->state = BUF_ALLOC;
-		}
-	    }
-	}
+	fthd_return_buffers(dev_priv, VB2_BUF_STATE_ERROR);
 }
 
 static struct vb2_ops vb2_queue_ops = {
@@ -409,20 +423,31 @@ static int fthd_v4l2_open(struct file *filp)
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	int ret;
 
-	/* Resume the camera (runtime_resume -> fthd_hw_up) and hold a runtime-PM
-	 * reference for as long as this handle stays open. */
-	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
-	if (ret < 0)
+	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
+	if (ret)
 		return ret;
 
-	ret = v4l2_fh_open(filp);
-	if (!ret) {
+	if (!dev_priv->v4l2_dev.dev) {
+		ret = -ENODEV;
+		goto out;
+	}
+
+	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
+	if (ret < 0)
+		goto out;
+
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		ret = -EIO;
+	else
+		ret = v4l2_fh_open(filp);
+	if (!ret)
 		atomic_inc(&dev_priv->users);
-	} else {
+	else {
 		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
 		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
 	}
-
+out:
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	return ret;
 }
 
@@ -431,14 +456,17 @@ static int fthd_v4l2_release(struct file *filp)
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	int ret;
 
-	ret = vb2_fop_release(filp);
-	atomic_dec(&dev_priv->users);
-
-	/* Release the PM reference; the camera autosuspends once the last
-	 * handle is gone and the idle delay elapses. */
-	pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
-	pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
-
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	if (dev_priv->v4l2_dev.dev) {
+		ret = _vb2_fop_release(filp, NULL);
+		atomic_dec(&dev_priv->users);
+		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
+		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
+	} else {
+		/* Disconnect has already drained the queue and dropped PM refs. */
+		ret = v4l2_fh_release(filp);
+	}
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	return ret;
 }
 
@@ -610,7 +638,8 @@ static int fthd_v4l2_ioctl_s_fmt_vid_cap(struct file *filp, void *priv,
 	if (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 
-	/* FIXME: Check if hardware is busy */
+	if (vb2_is_busy(&dev_priv->vb2_queue))
+		return -EBUSY;
 
 	ret = fthd_v4l2_adjust_format(dev_priv, &fmt->fmt.pix);
 	if (ret)
@@ -667,7 +696,6 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	struct v4l2_fract *tpf = &parm->parm.capture.timeperframe;
 	u64 rate = FTHD_FRAME_RATE_MAX;
-	int ret;
 
 	if (parm->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -676,18 +704,12 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
 			       tpf->numerator);
 	rate = clamp_t(u64, rate, FTHD_FRAME_RATE_MIN, FTHD_FRAME_RATE_MAX);
 
-	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
-	if (ret)
-		return ret;
 	/* Rate commands take effect at channel start. Do not promise a live change. */
-	if (vb2_is_streaming(&dev_priv->vb2_queue)) {
-		ret = -EBUSY;
-	} else {
-		WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
-		ret = fthd_v4l2_ioctl_g_parm(filp, priv, parm);
-	}
-	mutex_unlock(&dev_priv->vb2_queue_lock);
-	return ret;
+	if (vb2_is_streaming(&dev_priv->vb2_queue))
+		return -EBUSY;
+
+	WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
+	return fthd_v4l2_ioctl_g_parm(filp, priv, parm);
 }
 
 /* Report the sensor area the scaler reads from. V4L2_SEL_TGT_CROP is left
@@ -876,6 +898,15 @@ static const struct v4l2_ctrl_ops fthd_ctrl_ops = {
 	.s_ctrl = fthd_s_ctrl,
 };
 
+static void fthd_v4l2_device_release(struct v4l2_device *v4l2_dev)
+{
+	struct fthd_private *dev_priv =
+		container_of(v4l2_dev, struct fthd_private, v4l2_dev);
+
+	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	kfree(dev_priv);
+}
+
 int fthd_v4l2_register(struct fthd_private *dev_priv)
 {
 	struct v4l2_device *v4l2_dev = &dev_priv->v4l2_dev;
@@ -883,6 +914,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	struct vb2_queue *q;
 	int ret;
 
+	v4l2_dev->release = fthd_v4l2_device_release;
 	ret = v4l2_device_register(&dev_priv->pdev->dev, v4l2_dev);
 	if (ret) {
 		pr_err("v4l2_device_register: %d\n", ret);
@@ -902,7 +934,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	q->drv_priv = dev_priv;
 	q->ops = &vb2_queue_ops;
 	q->mem_ops = &vb2_dma_sg_memops;
-	q->buf_struct_size = 0;//sizeof(struct vpif_cap_buffer);
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6,8,0)
 	q->min_buffers_needed = 1;
@@ -913,7 +944,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 
 	ret = vb2_queue_init(q);
 	if (ret)
-		goto fail;
+		goto fail_vdev;
 
 	v4l2_ctrl_handler_init(&dev_priv->v4l2_ctrl_handler, 7);
 	v4l2_ctrl_new_std(&dev_priv->v4l2_ctrl_handler, &fthd_ctrl_ops,
@@ -934,12 +965,15 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 			  V4L2_CID_EXPOSURE_AUTO_PRIORITY, 0, 1, 1, 0);
 
 	if (dev_priv->v4l2_ctrl_handler.error) {
-		pr_err("failed to setup control handlers\n");
-		v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
-		goto fail;
+		ret = dev_priv->v4l2_ctrl_handler.error;
+		goto fail_ctrl;
 	}
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
 	dev_priv->alloc_ctx = vb2_dma_sg_init_ctx(&dev_priv->pdev->dev);
+	if (IS_ERR(dev_priv->alloc_ctx)) {
+		ret = PTR_ERR(dev_priv->alloc_ctx);
+		goto fail_ctrl;
+	}
 #endif
 	vdev->v4l2_dev = v4l2_dev;
 	strcpy(vdev->name, "Apple Facetime HD"); // XXX: Length?
@@ -947,6 +981,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	vdev->fops = &fthd_vdev_fops;
 	vdev->ioctl_ops = &fthd_ioctl_ops;
 	vdev->queue = q;
+	vdev->lock = q->lock;
 	vdev->release = video_device_release;
 	vdev->ctrl_handler = &dev_priv->v4l2_ctrl_handler;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,4,0)
@@ -954,11 +989,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 			    V4L2_CAP_STREAMING;
 #endif
 	video_set_drvdata(vdev, dev_priv);
-	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
-	if (ret) {
-		video_device_release(vdev);
-		goto fail_vdev;
-	}
 	/* Default to the sensor's native resolution (detected at probe), or the
 	 * generic ceiling if detection didn't run. */
 	dev_priv->fmt.fmt.width  = dev_priv->sensor_width  ? : FTHD_MAX_WIDTH;
@@ -969,9 +999,20 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 
 	fthd_v4l2_adjust_format(dev_priv, &dev_priv->fmt.fmt);
 
-	return 0;
-fail_vdev:
+	smp_store_release(&dev_priv->queue_ready, true);
+	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
+	if (!ret)
+		return 0;
+
+	smp_store_release(&dev_priv->queue_ready, false);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
+#endif
+fail_ctrl:
 	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	vb2_queue_release(q);
+fail_vdev:
+	video_device_release(vdev);
 fail:
 	v4l2_device_unregister(&dev_priv->v4l2_dev);
 	return ret;
@@ -979,11 +1020,19 @@ fail:
 
 void fthd_v4l2_unregister(struct fthd_private *dev_priv)
 {
+	int users;
 
-	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	video_unregister_device(dev_priv->videodev);
+	smp_store_release(&dev_priv->queue_ready, false);
+	vb2_queue_release(&dev_priv->vb2_queue);
+	dev_priv->vb2_queue.owner = NULL;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
 #endif
-	video_unregister_device(dev_priv->videodev);
+	users = atomic_xchg(&dev_priv->users, 0);
+	while (users--)
+		pm_runtime_put_noidle(&dev_priv->pdev->dev);
 	v4l2_device_unregister(&dev_priv->v4l2_dev);
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 }

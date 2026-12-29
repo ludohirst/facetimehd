@@ -188,7 +188,8 @@ static int buf_t2h_handler(struct fthd_private *dev_priv,
 	    sizeof(struct dma_descriptor_list) > dev_priv->s2_mem_len - offset)
 		return -EINVAL;
 
-	fthd_buffer_return_handler(dev_priv, offset, request_size);
+	if (fthd_buffer_return_handler(dev_priv, offset, request_size))
+		return -EINVAL;
 	return fthd_channel_ringbuf_send(dev_priv, chan,
 					 (response_size & 0x10000000) ? address : 0,
 					 0, 0x80000000, NULL);
@@ -236,6 +237,8 @@ void fthd_camera_abort(struct fthd_private *dev_priv)
 	pci_clear_master(dev_priv->pdev);
 	for (i = 0; i < dev_priv->num_channels; i++)
 		wake_up_interruptible_all(&dev_priv->channels[i]->wq);
+	if (smp_load_acquire(&dev_priv->queue_ready))
+		vb2_queue_error(&dev_priv->vb2_queue);
 }
 
 static void fthd_irq_uninstall(struct fthd_private *dev_priv)
@@ -375,10 +378,10 @@ static void fthd_pci_teardown(struct pci_dev *pdev, struct fthd_private *dev_pri
 {
 	/* Drain debugfs users before dropping their driver data. */
 	fthd_debugfs_exit(dev_priv);
-	pci_set_drvdata(pdev, NULL);
 	fthd_v4l2_unregister(dev_priv);
+	pci_set_drvdata(pdev, NULL);
 	fthd_hw_down(dev_priv);
-	kfree(dev_priv);
+	v4l2_device_put(&dev_priv->v4l2_dev);
 }
 
 static void fthd_pci_remove(struct pci_dev *pdev)
@@ -586,7 +589,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 	spin_lock_init(&dev_priv->io_lock);
 	mutex_init(&dev_priv->vb2_queue_lock);
 
-	mutex_init(&dev_priv->ioctl_lock);
+	mutex_init(&dev_priv->buffer_lock);
 	atomic_set(&dev_priv->users, 0);
 	INIT_LIST_HEAD(&dev_priv->buffer_queue);
 	INIT_LIST_HEAD(&dev_priv->shared_allocs);
@@ -620,7 +623,8 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 	return 0;
 
 fail_v4l2:
-	fthd_v4l2_unregister(dev_priv);
+	fthd_pci_teardown(pdev, dev_priv);
+	return ret;
 fail_hw:
 	fthd_hw_down(dev_priv);
 fail_free:
