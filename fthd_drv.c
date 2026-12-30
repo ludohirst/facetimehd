@@ -593,7 +593,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 
 	mutex_init(&dev_priv->buffer_lock);
 	atomic_set(&dev_priv->users, 0);
-	INIT_LIST_HEAD(&dev_priv->buffer_queue);
+	INIT_LIST_HEAD(&dev_priv->pending_frames);
 	INIT_LIST_HEAD(&dev_priv->shared_allocs);
 	INIT_LIST_HEAD(&dev_priv->deferred_cmds);
 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);

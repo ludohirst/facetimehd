@@ -180,6 +180,8 @@ static void fthd_buffer_cleanup(struct vb2_buffer *vb)
 
 static void fthd_complete_buffer(struct h2t_buf_ctx *ctx, enum vb2_buffer_state state)
 {
+	if (ctx->state == BUF_PENDING)
+		list_del(&ctx->pending);
 	ctx->state = BUF_ALLOC;
 	vb2_buffer_done(ctx->vb, state);
 }
@@ -336,7 +338,13 @@ int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset)
 			vbuf->sequence = dev_priv->sequence++;
 			vbuf->vb2_buf.timestamp = ktime_get_ns();
 			vbuf->field = V4L2_FIELD_NONE;
-			fthd_complete_buffer(ctx, VB2_BUF_STATE_DONE);
+			/* A failed start must return every buffer as QUEUED. */
+			if (dev_priv->stream_live) {
+				fthd_complete_buffer(ctx, VB2_BUF_STATE_DONE);
+			} else {
+				ctx->state = BUF_PENDING;
+				list_add_tail(&ctx->pending, &dev_priv->pending_frames);
+			}
 			break;
 		}
 	}
@@ -353,7 +361,8 @@ static void fthd_return_buffers(struct fthd_private *dev_priv, enum vb2_buffer_s
 	for (i = 0; i < FTHD_BUFFERS; i++) {
 		struct h2t_buf_ctx *ctx = &dev_priv->h2t_bufs[i];
 
-		if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED)
+		if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED ||
+		    ctx->state == BUF_PENDING)
 			fthd_complete_buffer(ctx, state);
 	}
 	mutex_unlock(&dev_priv->buffer_lock);
@@ -362,16 +371,29 @@ static void fthd_return_buffers(struct fthd_private *dev_priv, enum vb2_buffer_s
 static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vq);
-	struct h2t_buf_ctx *ctx;
+	struct h2t_buf_ctx *ctx, *next;
 	int i, ret;
 
 	ret = fthd_start_channel(dev_priv, 0);
 	if (ret)
 		goto fail;
 
-	/* Starting the channel resets the ISP, so push the control values down. */
-	v4l2_ctrl_handler_setup(&dev_priv->v4l2_ctrl_handler);
+	/* Starting the channel resets the ISP. */
+	ret = v4l2_ctrl_handler_setup(&dev_priv->v4l2_ctrl_handler);
+	if (ret && !READ_ONCE(dev_priv->irq_enabled))
+		goto fail;
+	if (ret)
+		dev_warn_ratelimited(&dev_priv->pdev->dev,
+				     "Failed to restore camera controls (%d)\n", ret);
 
+	dev_priv->sequence = 0;
+	for (i = 0; i < FTHD_BUFFERS; i++) {
+		ret = fthd_submit_buffer(dev_priv, &dev_priv->h2t_bufs[i]);
+		if (ret)
+			goto fail;
+	}
+
+	/* Commit startup and publish early frames in completion order. */
 	mutex_lock(&dev_priv->buffer_lock);
 	if (!READ_ONCE(dev_priv->irq_enabled)) {
 		mutex_unlock(&dev_priv->buffer_lock);
@@ -379,18 +401,9 @@ static int fthd_start_streaming(struct vb2_queue *vq, unsigned int count)
 		goto fail;
 	}
 	dev_priv->stream_live = true;
+	list_for_each_entry_safe(ctx, next, &dev_priv->pending_frames, pending)
+		fthd_complete_buffer(ctx, VB2_BUF_STATE_DONE);
 	mutex_unlock(&dev_priv->buffer_lock);
-
-	dev_priv->sequence = 0;
-	for (i = 0; i < FTHD_BUFFERS; i++) {
-		ctx = &dev_priv->h2t_bufs[i];
-		if (!fthd_submit_buffer(dev_priv, ctx))
-			continue;
-		mutex_lock(&dev_priv->buffer_lock);
-		if (ctx->state == BUF_DRV_QUEUED || ctx->state == BUF_HW_QUEUED)
-			fthd_complete_buffer(ctx, VB2_BUF_STATE_ERROR);
-		mutex_unlock(&dev_priv->buffer_lock);
-	}
 	return 0;
 
 fail:

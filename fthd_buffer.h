@@ -17,6 +17,7 @@ enum fthd_buffer_state {
 	BUF_ALLOC,
 	BUF_DRV_QUEUED,
 	BUF_HW_QUEUED,
+	BUF_PENDING,
 };
 
 struct dma_descriptor {
@@ -60,6 +61,7 @@ struct h2t_buf_ctx {
 	struct iommu_obj *plane[4];
 	struct isp_mem_obj *dma_desc_obj;
 	struct dma_descriptor_list dma_desc_list;
+	struct list_head pending;
 };
 
 extern int setup_buffers(struct fthd_private *dev_priv);
