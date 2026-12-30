@@ -494,9 +494,20 @@ int isp_powerdown(struct fthd_private *dev_priv)
 	return 0;
 }
 
+static void isp_free_allocs(struct list_head *head)
+{
+	struct isp_mem_obj *obj, *next;
+
+	list_for_each_entry_safe(obj, next, head, link) {
+		list_del(&obj->link);
+		isp_mem_destroy(obj);
+	}
+}
+
 /* The firmware queue, heap and argument objects belong to one ISP boot. */
 void isp_release_resources(struct fthd_private *dev_priv)
 {
+	isp_free_allocs(&dev_priv->shared_allocs);
 	isp_free_channel_info(dev_priv);
 	isp_free_set_file(dev_priv);
 	isp_mem_destroy(dev_priv->fw_args);
