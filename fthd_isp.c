@@ -361,6 +361,7 @@ abort:
 	if (response_len)
 		*response_len = 0;
 	isp_defer_command(dev_priv, request);
+	fthd_camera_abort(dev_priv);
 	return ret;
 }
 
@@ -613,6 +614,8 @@ int fthd_isp_cmd_set_loadfile(struct fthd_private *dev_priv)
 	cmd.addr = file->offset;
 	cmd.length = file->size;
 	ret = fthd_isp_cmd(dev_priv, CISP_CMD_CH_SET_FILE_LOAD, &cmd, sizeof(cmd), NULL);
+	if (ret && !READ_ONCE(dev_priv->irq_enabled))
+		return ret;
 	if (ret)
 		dev_warn(&dev_priv->pdev->dev,
 			 "set file load failed (%d), continuing without calibration\n", ret);
