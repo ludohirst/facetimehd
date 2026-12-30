@@ -11,6 +11,7 @@
 #define _FTHD_DRV_H
 
 #include <linux/pci.h>
+#include <linux/list.h>
 #include <linux/pm_runtime.h>
 #include <linux/spinlock.h>
 #include <linux/wait.h>
@@ -112,6 +113,7 @@ struct fthd_private {
 	struct isp_mem_obj *ipc_queue;
 	struct isp_mem_obj *heap;
 	struct isp_mem_obj *fw_args;
+	struct list_head shared_allocs;
 
 	/* Firmware channels */
 	int num_channels;

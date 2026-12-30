@@ -114,45 +114,46 @@ static int fthd_pci_reserve_mem(struct fthd_private *dev_priv)
 	return 0;
 }
 
-static void sharedmalloc_handler(struct fthd_private *dev_priv,
-				 struct fw_channel *chan,
-				 u32 entry)
+/* The firmware expects 64 bytes of headroom before the returned address. */
+#define FTHD_SHARED_HEADER_SIZE 64
+
+static int sharedmalloc_handler(struct fthd_private *dev_priv,
+				struct fw_channel *chan, u32 entry)
 {
-	u32 request_size, response_size, address;
 	struct isp_mem_obj *obj;
+	u32 size, address;
 	int ret;
 
-	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
-	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
-	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~ 3;
-
+	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~3U;
 	if (address) {
-		pr_debug("Firmware wants to free memory at %08x\n", address);
-		FTHD_S2_MEMCPY_FROMIO(&obj, address - 64, sizeof(obj));
-		isp_mem_destroy(obj);
-
-		ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
-		if (ret)
-			pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-	} else {
-		if (!request_size)
-			return;
-		obj = isp_mem_create(dev_priv, FTHD_MEM_SHAREDMALLOC, request_size + 64);
-		if (!obj)
-			return;
-
-		pr_debug("Firmware allocated %d bytes at %08lx (tag %c%c%c%c)\n", request_size, obj->offset,
-			 response_size >> 24,response_size >> 16,
-			 response_size >> 8, response_size);
-		FTHD_S2_MEMCPY_TOIO(obj->offset, &obj, sizeof(obj));
-		ret = fthd_channel_ringbuf_send(dev_priv, chan, obj->offset + 64, 0, 0, NULL);
-		if (ret)
-			pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-
+		/* Only the IRQ worker owns this list until teardown drains it. */
+		list_for_each_entry(obj, &dev_priv->shared_allocs, link) {
+			if (obj->offset + FTHD_SHARED_HEADER_SIZE != address)
+				continue;
+			list_del(&obj->link);
+			isp_mem_destroy(obj);
+			return fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
+		}
+		return -EINVAL;
 	}
 
-}
+	size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
+	if (!size || size > U32_MAX - FTHD_SHARED_HEADER_SIZE)
+		return -EINVAL;
+	obj = isp_mem_create(dev_priv, FTHD_MEM_SHAREDMALLOC,
+			     size + FTHD_SHARED_HEADER_SIZE);
+	if (!obj)
+		return -ENOMEM;
 
+	ret = fthd_channel_ringbuf_send(dev_priv, chan,
+					obj->offset + FTHD_SHARED_HEADER_SIZE,
+					0, 0, NULL);
+	if (ret)
+		isp_mem_destroy(obj);
+	else
+		list_add(&obj->link, &dev_priv->shared_allocs);
+	return ret;
+}
 
 static int terminal_handler(struct fthd_private *dev_priv,
 			    struct fw_channel *chan, u32 entry)
@@ -211,11 +212,9 @@ static int fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *cha
 		entry = fthd_channel_ringbuf_receive(dev_priv, chan);
 		if (entry == (u32)-1)
 			break;
-		if (chan == dev_priv->channel_shared_malloc) {
-			sharedmalloc_handler(dev_priv, chan, entry);
-			continue;
-		}
-		if (chan == dev_priv->channel_terminal)
+		if (chan == dev_priv->channel_shared_malloc)
+			ret = sharedmalloc_handler(dev_priv, chan, entry);
+		else if (chan == dev_priv->channel_terminal)
 			ret = terminal_handler(dev_priv, chan, entry);
 		else if (chan == dev_priv->channel_buf_t2h)
 			ret = buf_t2h_handler(dev_priv, chan, entry);
@@ -573,6 +572,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 	mutex_init(&dev_priv->ioctl_lock);
 	atomic_set(&dev_priv->users, 0);
 	INIT_LIST_HEAD(&dev_priv->buffer_queue);
+	INIT_LIST_HEAD(&dev_priv->shared_allocs);
 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
 
 	dev_priv->pdev = pdev;

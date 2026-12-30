@@ -470,6 +470,7 @@ enum isp_debug_cmds {
 
 struct isp_mem_obj {
 	struct resource base;
+	struct list_head link;
 	unsigned int type;
 	resource_size_t size;
 	unsigned long offset;
