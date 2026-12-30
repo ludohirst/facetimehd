@@ -297,148 +297,87 @@ static void isp_defer_command(struct fthd_private *dev_priv, struct isp_mem_obj 
 	spin_unlock_irq(&dev_priv->io_lock);
 }
 
-static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,
-			int request_len, int *response_len)
+static int isp_send_command(struct fthd_private *dev_priv, struct fw_channel *chan,
+			    enum fthd_isp_cmds command, void *buf,
+			    int request_len, int *response_len)
 {
+	struct isp_cmd_hdr cmd = { .opcode = command };
 	struct isp_mem_obj *request;
-	struct isp_cmd_hdr cmd;
-	u32 address, request_size, response_size;
-	u32 entry;
-	int len, ret;
+	bool debug = chan == dev_priv->channel_debug;
+	int reply_len = response_len ? *response_len : 0;
+	u32 entry, offset;
+	int ret;
 
-	memset(&cmd, 0, sizeof(cmd));
-
-	if (response_len) {
-		len = max(request_len, *response_len);
-	} else {
-		len = request_len;
-	}
-	len += sizeof(struct isp_cmd_hdr);
-
-	pr_debug("sending cmd %d to firmware\n", command);
-
-	request = isp_mem_create(dev_priv, FTHD_MEM_CMD, len);
-	if (!request) {
-		dev_err(&dev_priv->pdev->dev, "failed to allocate cmd memory object\n");
+	request = isp_mem_create(dev_priv, FTHD_MEM_CMD,
+				 sizeof(cmd) + max(request_len, reply_len));
+	if (!request)
 		return -ENOMEM;
-	}
 
-	cmd.opcode = command;
-
-	FTHD_S2_MEMCPY_TOIO(request->offset, &cmd, sizeof(struct isp_cmd_hdr));
+	FTHD_S2_MEMCPY_TOIO(request->offset, &cmd, sizeof(cmd));
 	if (request_len)
-		FTHD_S2_MEMCPY_TOIO(request->offset + sizeof(struct isp_cmd_hdr), buf, request_len);
+		FTHD_S2_MEMCPY_TOIO(request->offset + sizeof(cmd), buf, request_len);
 
-	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_io,
-					  request->offset, request_len + 8, (response_len ? *response_len : 0) + 8, &entry);
+	ret = fthd_channel_ringbuf_send(dev_priv, chan, request->offset,
+					request_len + sizeof(cmd), reply_len + sizeof(cmd),
+					&entry);
 	if (ret)
 		goto out;
 
-	if (entry == (u32)-1 || command == CISP_CMD_POWER_DOWN) {
-		/* POWER_DOWN completes via a register, not the command ring. */
+	/* POWER_DOWN completes via a register, not the command ring. */
+	if (!debug && command == CISP_CMD_POWER_DOWN) {
 		isp_defer_command(dev_priv, request);
-		return entry == (u32)-1 ? -EIO : 0;
+		return 0;
 	}
 
-	ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_io, entry, 2000);
-	if (ret) {
-		if (response_len)
-			*response_len = 0;
-		isp_defer_command(dev_priv, request);
-		return ret;
-	}
-
-	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(struct isp_cmd_hdr));
-	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
-	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
-	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
-
-	/* XXX: response size in the ringbuf is zero after command completion, how is buffer size
-	        verification done? */
-	if (response_len && *response_len)
-		FTHD_S2_MEMCPY_FROMIO(buf, (address & ~3) + sizeof(struct isp_cmd_hdr),
-				     *response_len);
-
-	pr_debug("status %04x, request_len %d response len %d address_flags %x\n", cmd.status,
-		request_size, response_size, address);
-
-	ret = cmd.status ? -EIO : 0;
-out:
-	isp_mem_destroy(request);
-	return ret;
-}
-
-int fthd_isp_debug_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,
-			int request_len, int *response_len)
-{
-	struct isp_mem_obj *request;
-	struct isp_cmd_hdr cmd;
-	u32 address, request_size, response_size;
-	u32 entry;
-	int len, ret;
-
-	memset(&cmd, 0, sizeof(cmd));
-
-	if (response_len) {
-		len = max(request_len, *response_len);
-	} else {
-		len = request_len;
-	}
-	len += sizeof(struct isp_cmd_hdr);
-
-	pr_debug("sending debug cmd %d to firmware\n", command);
-
-	request = isp_mem_create(dev_priv, FTHD_MEM_CMD, len);
-	if (!request) {
-		dev_err(&dev_priv->pdev->dev, "failed to allocate cmd memory object\n");
-		return -ENOMEM;
-	}
-
-	cmd.opcode = command;
-
-	FTHD_S2_MEMCPY_TOIO(request->offset, &cmd, sizeof(struct isp_cmd_hdr));
-	if (request_len)
-		FTHD_S2_MEMCPY_TOIO(request->offset + sizeof(struct isp_cmd_hdr), buf, request_len);
-
-	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_debug,
-					  request->offset, request_len + 8, (response_len ? *response_len : 0) + 8, &entry);
+	ret = fthd_channel_wait_ready(dev_priv, chan, entry, debug ? 20000 : 2000);
 	if (ret)
+		goto abort;
+
+	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(cmd));
+	if (debug)
+		pr_info("debug command %d status %04x\n", command, cmd.status);
+	if (cmd.status) {
+		/* A completed rejection leaves the command ring usable. */
+		ret = -EIO;
 		goto out;
-
-	if (entry == (u32)-1) {
-		isp_defer_command(dev_priv, request);
-		return -EIO;
 	}
 
-	ret = fthd_channel_wait_ready(dev_priv, dev_priv->channel_debug, entry, 20000);
-	if (ret) {
-		if (response_len)
-			*response_len = 0;
-		isp_defer_command(dev_priv, request);
-		return ret;
+	if (reply_len) {
+		/* The firmware clears the ring length on completion. */
+		offset = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~3U;
+		if (offset > dev_priv->s2_mem_len ||
+		    sizeof(cmd) + reply_len > dev_priv->s2_mem_len - offset) {
+			ret = -EIO;
+			goto abort;
+		}
+		FTHD_S2_MEMCPY_FROMIO(buf, offset + sizeof(cmd), reply_len);
 	}
-
-	FTHD_S2_MEMCPY_FROMIO(&cmd, request->offset, sizeof(struct isp_cmd_hdr));
-	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
-	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
-	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
-
-	/* XXX: response size in the ringbuf is zero after command completion, how is buffer size
-	        verification done? */
-	if (response_len && *response_len)
-		FTHD_S2_MEMCPY_FROMIO(buf, (address & ~3) + sizeof(struct isp_cmd_hdr),
-				     *response_len);
-
-	pr_info("status %04x, request_len %d response len %d address_flags %x\n", cmd.status,
-		request_size, response_size, address);
-
-	ret = 0;
 out:
 	isp_mem_destroy(request);
 	return ret;
+
+abort:
+	/* A late reply could still write to this allocation until reset. */
+	if (response_len)
+		*response_len = 0;
+	isp_defer_command(dev_priv, request);
+	fthd_camera_abort(dev_priv);
+	return ret;
 }
 
+static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command,
+			void *buf, int request_len, int *response_len)
+{
+	return isp_send_command(dev_priv, dev_priv->channel_io, command,
+				buf, request_len, response_len);
+}
 
+int fthd_isp_debug_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command,
+		       void *buf, int request_len, int *response_len)
+{
+	return isp_send_command(dev_priv, dev_priv->channel_debug, command,
+				buf, request_len, response_len);
+}
 
 int fthd_isp_cmd_start(struct fthd_private *dev_priv)
 {
@@ -675,6 +614,8 @@ int fthd_isp_cmd_set_loadfile(struct fthd_private *dev_priv)
 	cmd.addr = file->offset;
 	cmd.length = file->size;
 	ret = fthd_isp_cmd(dev_priv, CISP_CMD_CH_SET_FILE_LOAD, &cmd, sizeof(cmd), NULL);
+	if (ret && !READ_ONCE(dev_priv->irq_enabled))
+		return ret;
 	if (ret)
 		dev_warn(&dev_priv->pdev->dev,
 			 "set file load failed (%d), continuing without calibration\n", ret);

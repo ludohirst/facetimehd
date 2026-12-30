@@ -202,7 +202,7 @@ static int fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *cha
 
 	if (chan == dev_priv->channel_io || chan == dev_priv->channel_buf_h2t ||
 	    chan == dev_priv->channel_debug) {
-		wake_up_interruptible(&chan->wq);
+		wake_up(&chan->wq);
 		return 0;
 	}
 
@@ -236,7 +236,7 @@ void fthd_camera_abort(struct fthd_private *dev_priv)
 	fthd_irq_disable(dev_priv);
 	pci_clear_master(dev_priv->pdev);
 	for (i = 0; i < dev_priv->num_channels; i++)
-		wake_up_interruptible_all(&dev_priv->channels[i]->wq);
+		wake_up_all(&dev_priv->channels[i]->wq);
 	if (smp_load_acquire(&dev_priv->queue_ready) && atomic_read(&dev_priv->users))
 		vb2_queue_error(&dev_priv->vb2_queue);
 }
@@ -496,7 +496,9 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
 	/* Query the sensor's native resolution now so fthd_v4l2_register()
 	 * can advertise it. Non-fatal: if it fails the V4L2 layer falls back
 	 * to a default size. */
-	fthd_isp_cmd_channel_camera_config(dev_priv);
+	ret = fthd_isp_cmd_channel_camera_config(dev_priv);
+	if (ret && !READ_ONCE(dev_priv->irq_enabled))
+		return ret;
 
 	return fthd_isp_cmd_set_loadfile(dev_priv);
 
