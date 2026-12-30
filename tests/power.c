@@ -112,6 +112,72 @@ static void test_sensors(void)
 	finish();
 }
 
+static void test_ring(u32 type, u32 ready_bit)
+{
+	struct fw_channel ring = {
+		.type = type, .size = 2, .source = TEST_RING_SOURCE, .offset = 384,
+	};
+	u32 entry;
+
+	start();
+	entry = get_entry_addr(&camera, &ring, 0);
+	for (u32 bit = 0; bit <= 1; bit++) {
+		bool ready = bit == ready_bit;
+		u32 flags = 0xa502 | bit;
+		int before = posted;
+
+		ring.ringbuf.idx = 0;
+		write32(flags, entry);
+		mem_reads = 0;
+		assert(fthd_channel_wait_ready(&camera, &ring, entry, 2000) ==
+		       (ready ? 0 : -ETIMEDOUT));
+		assert(mem_reads == 1);
+		assert(fthd_channel_ringbuf_receive(&camera, &ring) ==
+		       (ready ? entry : UINT32_MAX));
+		assert(mem_reads == 2);
+		assert(ring.ringbuf.idx == (ready && type == FW_CHAN_TYPE_OUT));
+
+		ring.ringbuf.idx = 0;
+		assert(fthd_channel_ringbuf_send(&camera, &ring, 0x800, 8, 0, NULL) ==
+		       (ready ? 0 : -EAGAIN));
+		assert(mem_reads == 3 && ring.ringbuf.idx == ready);
+		assert(posted == before + ready && !ring.lock && !camera.io_lock);
+		assert(read32(entry) == (ready ? (0x800 | !ready_bit) : flags));
+	}
+	finish();
+}
+
+static u32 returned_buffer;
+
+int fthd_buffer_return_handler(struct fthd_private *dev, u32 offset)
+{
+	assert(dev == &camera && !returned_buffer);
+	returned_buffer = offset;
+	return 0;
+}
+
+static void test_buffer_reply(void)
+{
+	struct fw_channel ring = {
+		.type = FW_CHAN_TYPE_IN, .size = 1, .source = TEST_RING_SOURCE, .offset = 384,
+	};
+	u32 last = sizeof(sram) - sizeof(struct dma_descriptor_list);
+	int before;
+
+	start();
+	camera.channel_buf_t2h = &ring;
+	before = posted;
+	write32(0x10000000, ring.offset + FTHD_RINGBUF_RESPONSE_SIZE);
+	write32(last + 4, ring.offset);
+	assert(fthd_handle_irq(&camera, &ring) == -EINVAL);
+	assert(!returned_buffer && posted == before);
+	write32(last, ring.offset);
+	assert(!fthd_handle_irq(&camera, &ring));
+	assert(returned_buffer == last && posted == before + 1);
+	assert(read32(ring.offset) == (last | 1));
+	finish();
+}
+
 static void test_commands(void)
 {
 	u32 entry;
@@ -362,6 +428,10 @@ int main(void)
 {
 	test_acpi();
 	test_sensors();
+	test_ring(FW_CHAN_TYPE_OUT, 1);
+	test_ring(FW_CHAN_TYPE_IN, 0);
+	test_ring(FW_CHAN_TYPE_UNI_IN, 0);
+	test_buffer_reply();
 	test_commands();
 	test_replies();
 	test_irq();
@@ -374,7 +444,7 @@ int main(void)
 	test_boot();
 	test_disconnect();
 	test_cycles();
-	printf("PASS sensor, command, IRQ and PM recovery, %d allocations reclaimed\n",
+	printf("PASS ring, sensor, command, IRQ and PM recovery, %d allocations reclaimed\n",
 	       reclaimed);
 	return 0;
 }

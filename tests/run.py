@@ -58,7 +58,7 @@ def prepare(work):
         section("fthd_ringbuf.c", "get_entry_addr", "fthd_channel_wait_ready")
         + section("fthd_isp.c", "isp_acpi_set_power", "isp_enable_sensor")
         + section("fthd_isp.c", "isp_defer_command", "fthd_stop_channel")
-        + section(drv, "fthd_handle_irq", "fthd_camera_abort")
+        + section(drv, "buf_t2h_handler", "fthd_camera_abort")
         + section(drv, "fthd_irq_work")
         + section(drv, "fthd_stop_firmware")
         + section(drv, "fthd_firmware_start", "fthd_camera_get")

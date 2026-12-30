@@ -9,11 +9,16 @@ temporary directory. It needs no camera, firmware, kernel headers or root
 access. The tests simulate kernel services and camera hardware. They check
 specific event orderings without exercising real kernel scheduling or S3.
 
-video.c checks early and late frames, failed starts, retries and stream
-teardown. power.c checks firmware faults, interrupts, PM references and
-disconnect using models of Linux 5.4, 6.8 and 7.3. If driver functions move,
-check the source ranges in tests/run.py. CI runs these tests before building
-the modules and experimental RPMs.
+mapping.c checks descriptor size, mapping reuse and partial allocation
+failures. video.c checks frame delivery and stream teardown. A failed start
+stops the camera. The test verifies that another attempt on the same handle
+fails, then closes the handle, reopens the camera and captures frames.
+The driver decides when to restart the ISP. Hardware startup is simulated.
+
+power.c checks ring ownership, firmware faults, interrupts, PM references
+and disconnect using models of Linux 5.4, 6.8 and 7.3. If driver functions
+move, check the source ranges in tests/run.py. CI runs these tests before
+building the modules and experimental RPMs.
 
 Kernel builds
 

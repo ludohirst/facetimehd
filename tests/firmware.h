@@ -30,11 +30,12 @@
 #define pci_disable_device(p) assert(!(p)->master)
 #define sharedmalloc_handler(...) (abort(), -1)
 #define terminal_handler(...) (abort(), -1)
-#define buf_t2h_handler(...) (abort(), -1)
 
 static struct fthd_private camera;
 static struct pci_dev controller;
 static struct fw_channel io, debug, *channels[] = { &io, &debug };
+#define TEST_RING_SOURCE 2
+static unsigned int mem_reads;
 static int upcount, resetcount, camera_queries, posted, waits;
 static int live, allocs, reclaimed;
 static enum init_fault { INIT_OK, FAIL_PCI, FAIL_BUFFER, FAIL_ISP } init_fault;
@@ -160,6 +161,7 @@ static u32 read32(u32 offset)
 {
 	u32 value;
 
+	mem_reads++;
 	FTHD_S2_MEMCPY_FROMIO(&value, offset, sizeof(value));
 	return value;
 }
@@ -271,7 +273,10 @@ static void FTHD_ISP_REG_WRITE(u32 value, u32 reg)
 {
 	switch (reg) {
 	case ISP_REG_41020:
-		doorbell(value);
+		if (value == (0x10 << TEST_RING_SOURCE))
+			posted++; /* The test ring has no firmware responder. */
+		else
+			doorbell(value);
 		break;
 	case ISP_IRQ_CLEAR:
 		if (!stuck_irq)
