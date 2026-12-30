@@ -61,6 +61,7 @@ struct fthd_private {
 	atomic_t users;
 	/* lock for synchronizing with irq/workqueue */
 	spinlock_t io_lock;
+	bool irq_enabled;
 
 	/* Mapped PCI resources */
 	void __iomem *s2_io;

@@ -198,6 +198,8 @@ static int fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *cha
 
 	/* Recheck interrupt status after one ring even if the ISP refills it. */
 	for (i = 0; i < chan->size; i++) {
+		if (!READ_ONCE(dev_priv->irq_enabled))
+			break;
 		entry = fthd_channel_ringbuf_receive(dev_priv, chan);
 		if (entry == (u32)-1)
 			break;
@@ -222,6 +224,7 @@ static int fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *cha
 
 static void fthd_irq_uninstall(struct fthd_private *dev_priv)
 {
+	fthd_irq_disable(dev_priv);
 	free_irq(dev_priv->pdev->irq, dev_priv);
 	/* The handler can't queue new work anymore, wait for what is left */
 	cancel_work_sync(&dev_priv->irq_work);
@@ -231,58 +234,61 @@ static void fthd_irq_work(struct work_struct *work)
 {
 	struct fthd_private *dev_priv = container_of(work, struct fthd_private, irq_work);
 	struct fw_channel *chan;
-
 	u32 pending;
 	int i, loops, ret;
 
 	for (loops = 0; loops < 500; loops++) {
 		spin_lock_irq(&dev_priv->io_lock);
-		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
-		spin_unlock_irq(&dev_priv->io_lock);
+		if (!dev_priv->irq_enabled) {
+			spin_unlock_irq(&dev_priv->io_lock);
+			return;
+		}
 
-		if (!(pending & 0xf0))
-			break;
+		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+		if (!(pending & 0xf0)) {
+			/* Serialize rearming with the device mask during teardown. */
+			pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+			spin_unlock_irq(&dev_priv->io_lock);
+			return;
+		}
 
 		pci_write_config_dword(dev_priv->pdev, 0x94, 0);
-		spin_lock_irq(&dev_priv->io_lock);
 		FTHD_ISP_REG_WRITE(pending, ISP_IRQ_CLEAR);
-		spin_unlock_irq(&dev_priv->io_lock);
 		pci_write_config_dword(dev_priv->pdev, 0x90, 0x200);
+		spin_unlock_irq(&dev_priv->io_lock);
 
-		for(i = 0; i < dev_priv->num_channels; i++) {
+		for (i = 0; i < dev_priv->num_channels; i++) {
 			chan = dev_priv->channels[i];
-
-
 			BUG_ON(chan->source > 3);
 			if (!((0x10 << chan->source) & pending))
 				continue;
 			ret = fthd_handle_irq(dev_priv, chan);
 			if (ret) {
+				if (!READ_ONCE(dev_priv->irq_enabled))
+					return;
 				dev_err(&dev_priv->pdev->dev,
 					"Failed to service %s (%d), disabling interrupts\n",
 					chan->name, ret);
-				fthd_irq_disable(dev_priv);
-				return;
+				goto abort;
 			}
 		}
 	}
 
-	if (loops == 500) {
-		dev_err(&dev_priv->pdev->dev, "irq stuck, disabling\n");
-		/* Only mask it here, the remove path still has to free it */
-		disable_irq(dev_priv->pdev->irq);
-	}
-	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+	dev_err(&dev_priv->pdev->dev, "Stuck camera interrupt, disabling interrupts\n");
+abort:
+	fthd_irq_disable(dev_priv);
+	pci_clear_master(dev_priv->pdev);
 }
 
 static irqreturn_t fthd_irq_handler(int irq, void *arg)
 {
 	struct fthd_private *dev_priv = arg;
-	u32 pending;
+	u32 pending = 0;
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev_priv->io_lock, flags);
-	pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+	if (dev_priv->irq_enabled)
+		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
 	spin_unlock_irqrestore(&dev_priv->io_lock, flags);
 
 	if (!(pending & 0xf0))
@@ -325,7 +331,10 @@ static int fthd_pci_set_dma_mask(struct fthd_private *dev_priv,
 
 static void fthd_stop_firmware(struct fthd_private *dev_priv)
 {
-		fthd_isp_cmd_stop(dev_priv);
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		return;
+
+	fthd_isp_cmd_stop(dev_priv);
 	isp_powerdown(dev_priv);
 }
 

@@ -70,15 +70,22 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
 			      u32 data_offset, u32 request_size, u32 response_size, u32 *entryp)
 {
 	u32 entry;
+	int ret = 0;
 
 	pr_debug("send %08x\n", data_offset);
 
 	spin_lock_irq(&chan->lock);
+	spin_lock(&dev_priv->io_lock);
+	if (!dev_priv->irq_enabled) {
+		ret = -EIO;
+		goto unlock;
+	}
+
 	entry = get_entry_addr(dev_priv, chan, chan->ringbuf.idx);
 
 	if (!(FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0)) {
-		spin_unlock_irq(&chan->lock);
-		return -EAGAIN;
+		ret = -EAGAIN;
+		goto unlock;
 	}
 
 	FTHD_S2_MEM_WRITE(request_size, entry + FTHD_RINGBUF_REQUEST_SIZE);
@@ -88,14 +95,13 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
 			  entry + FTHD_RINGBUF_ADDRESS_FLAGS);
 	if (++chan->ringbuf.idx >= chan->size)
 		chan->ringbuf.idx = 0;
-	spin_unlock_irq(&chan->lock);
-
-	spin_lock_irq(&dev_priv->io_lock);
 	FTHD_ISP_REG_WRITE(0x10 << chan->source, ISP_REG_41020);
-	spin_unlock_irq(&dev_priv->io_lock);
 	if (entryp)
 		*entryp = entry;
-	return 0;
+unlock:
+	spin_unlock(&dev_priv->io_lock);
+	spin_unlock_irq(&chan->lock);
+	return ret;
 }
 
 u32 fthd_channel_ringbuf_receive(struct fthd_private *dev_priv,

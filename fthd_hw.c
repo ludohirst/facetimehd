@@ -634,16 +634,24 @@ void fthd_ddr_phy_restore_regs(struct fthd_private *dev_priv)
 
 int fthd_irq_enable(struct fthd_private *dev_priv)
 {
+	spin_lock_irq(&dev_priv->io_lock);
+	WRITE_ONCE(dev_priv->irq_enabled, true);
 	FTHD_ISP_REG_WRITE(0xf8, ISP_IRQ_ENABLE);
 	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+	spin_unlock_irq(&dev_priv->io_lock);
 
 	return 0;
 }
 
 int fthd_irq_disable(struct fthd_private *dev_priv)
 {
-	FTHD_ISP_REG_WRITE(0, ISP_IRQ_ENABLE);
-	pci_write_config_dword(dev_priv->pdev, 0x94, 0x0);
+	spin_lock_irq(&dev_priv->io_lock);
+	if (dev_priv->irq_enabled) {
+		WRITE_ONCE(dev_priv->irq_enabled, false);
+		FTHD_ISP_REG_WRITE(0, ISP_IRQ_ENABLE);
+		pci_write_config_dword(dev_priv->pdev, 0x94, 0);
+	}
+	spin_unlock_irq(&dev_priv->io_lock);
 
 	return 0;
 }
@@ -712,5 +720,4 @@ void fthd_hw_deinit(struct fthd_private *dev_priv)
 {
 	dev_info(&dev_priv->pdev->dev, "%s", __FUNCTION__);
 	FTHD_ISP_REG_WRITE(0, ISP_REG_41020);
-	fthd_irq_disable(dev_priv);
 }
