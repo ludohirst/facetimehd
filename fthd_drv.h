@@ -80,6 +80,7 @@ struct fthd_private {
 	atomic_t users;
 	/* lock for synchronizing with irq/workqueue */
 	spinlock_t io_lock;
+	bool irq_enabled;
 
 	/* Mapped PCI resources */
 	void __iomem *s2_io;
@@ -149,5 +150,7 @@ struct fthd_private {
 	unsigned int sequence;
 	struct dentry *debugfs;
 };
+
+void fthd_camera_abort(struct fthd_private *dev_priv);
 
 #endif

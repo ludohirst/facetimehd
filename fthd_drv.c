@@ -229,7 +229,8 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
 		return;
 	}
 
-	while((entry = fthd_channel_ringbuf_receive(dev_priv, chan)) != (u32)-1) {
+	while (READ_ONCE(dev_priv->irq_enabled) &&
+	       (entry = fthd_channel_ringbuf_receive(dev_priv, chan)) != (u32)-1) {
 		pr_debug("channel %s: message available, address %08x\n", chan->name, FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS));
 		if (chan == dev_priv->channel_shared_malloc) {
 			sharedmalloc_handler(dev_priv, chan, entry);
@@ -246,6 +247,16 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
 	}
 }
 
+void fthd_camera_abort(struct fthd_private *dev_priv)
+{
+	int i;
+
+	fthd_irq_disable(dev_priv);
+	pci_clear_master(dev_priv->pdev);
+	for (i = 0; i < dev_priv->num_channels; i++)
+		wake_up_interruptible_all(&dev_priv->channels[i]->wq);
+}
+
 static void fthd_irq_uninstall(struct fthd_private *dev_priv)
 {
 	free_irq(dev_priv->pdev->irq, dev_priv);
@@ -257,25 +268,29 @@ static void fthd_irq_work(struct work_struct *work)
 {
 	struct fthd_private *dev_priv = container_of(work, struct fthd_private, irq_work);
 	struct fw_channel *chan;
-
 	u32 pending;
 	int i, loops;
 
 	for (loops = 0; loops < 500; loops++) {
 		spin_lock_irq(&dev_priv->io_lock);
+		if (!dev_priv->irq_enabled) {
+			spin_unlock_irq(&dev_priv->io_lock);
+			return;
+		}
 		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
-		spin_unlock_irq(&dev_priv->io_lock);
-
-		if (!(pending & 0xf0))
-			break;
+		if (!(pending & 0xf0)) {
+			/* Serialize rearming with the mask during teardown. */
+			pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+			spin_unlock_irq(&dev_priv->io_lock);
+			return;
+		}
 
 		pci_write_config_dword(dev_priv->pdev, 0x94, 0);
-		spin_lock_irq(&dev_priv->io_lock);
 		FTHD_ISP_REG_WRITE(pending, ISP_IRQ_CLEAR);
-		spin_unlock_irq(&dev_priv->io_lock);
 		pci_write_config_dword(dev_priv->pdev, 0x90, 0x200);
+		spin_unlock_irq(&dev_priv->io_lock);
 
-		for(i = 0; i < dev_priv->num_channels; i++) {
+		for (i = 0; i < dev_priv->num_channels; i++) {
 			chan = dev_priv->channels[i];
 			if (!((0x10 << chan->source) & pending))
 				continue;
@@ -283,30 +298,26 @@ static void fthd_irq_work(struct work_struct *work)
 		}
 	}
 
-	if (loops == 500) {
-		dev_err(&dev_priv->pdev->dev, "irq stuck, disabling\n");
-		/* Only teardown may free the IRQ and wait for this worker. */
-		fthd_irq_disable(dev_priv);
-		return;
-	}
-	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+	dev_err(&dev_priv->pdev->dev, "Stuck camera interrupt\n");
+	/* Only teardown may free the IRQ and wait for this worker. */
+	fthd_camera_abort(dev_priv);
 }
 
 static irqreturn_t fthd_irq_handler(int irq, void *arg)
 {
 	struct fthd_private *dev_priv = arg;
-	u32 pending;
+	u32 pending = 0;
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev_priv->io_lock, flags);
-	pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+	if (dev_priv->irq_enabled)
+		pending = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
 	spin_unlock_irqrestore(&dev_priv->io_lock, flags);
 
 	if (!(pending & 0xf0))
 		return IRQ_NONE;
 
 	schedule_work(&dev_priv->irq_work);
-
 	return IRQ_HANDLED;
 }
 
