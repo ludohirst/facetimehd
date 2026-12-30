@@ -237,8 +237,10 @@ void fthd_camera_abort(struct fthd_private *dev_priv)
 	pci_clear_master(dev_priv->pdev);
 	for (i = 0; i < dev_priv->num_channels; i++)
 		wake_up_all(&dev_priv->channels[i]->wq);
-	if (smp_load_acquire(&dev_priv->queue_ready) && atomic_read(&dev_priv->users))
+	mutex_lock(&dev_priv->buffer_lock);
+	if (dev_priv->stream_live)
 		vb2_queue_error(&dev_priv->vb2_queue);
+	mutex_unlock(&dev_priv->buffer_lock);
 }
 
 static void fthd_irq_uninstall(struct fthd_private *dev_priv)
@@ -628,7 +630,7 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 
 	mutex_init(&dev_priv->buffer_lock);
 	atomic_set(&dev_priv->users, 0);
-	INIT_LIST_HEAD(&dev_priv->buffer_queue);
+	INIT_LIST_HEAD(&dev_priv->pending_frames);
 	INIT_LIST_HEAD(&dev_priv->shared_allocs);
 	INIT_LIST_HEAD(&dev_priv->deferred_cmds);
 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
