@@ -41,6 +41,10 @@ def prepare(work):
     drv = "fthd_drv.c"
     video = "fthd_v4l2.c"
     (work / "abort.inc").write_text(section(drv, "fthd_camera_abort"))
+    (work / "mapping.inc").write_text(
+        section(video, "fthd_find_buffer", "fthd_buffer_cleanup")
+        + section(video, "fthd_buffer_prepare")
+    )
     (work / "video.inc").write_text(
         section(video, "fthd_find_buffer")
         + section(video, "fthd_complete_buffer", "fthd_buffer_queue")
@@ -78,6 +82,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="facetimehd-") as directory:
         build = Path(directory)
         prepare(build)
+        run(build, "mapping", 7, 3)
         run(build, "video", 7, 3)
         for version in [(5, 4), (6, 8), (7, 3)]:
             run(build, "power", *version)

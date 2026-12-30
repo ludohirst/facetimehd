@@ -25,6 +25,7 @@ typedef int spinlock_t, atomic_t, wait_queue_head_t;
 #define KERNEL_VERSION(a, b, c) (((a) << 16) | ((b) << 8) | (c))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define READ_ONCE(x) (x)
+#define BUILD_BUG_ON(condition) static_assert(!(condition), #condition)
 #define atomic_read(x) (*(x))
 #define wake_up_all(w) (++*(w))
 #define wake_up(w) (++*(w))
@@ -38,7 +39,7 @@ struct resource { int unused; };
 struct work_struct { int unused; };
 struct v4l2_device { struct device *dev; };
 struct v4l2_ctrl_handler { int unused; };
-struct v4l2_pix_format { u32 width, height, pixelformat; };
+struct v4l2_pix_format { u32 width, height, pixelformat, sizeimage; };
 struct sg_table;
 struct device {
 	struct fthd_private *drvdata;
