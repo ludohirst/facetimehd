@@ -65,6 +65,10 @@ static int fthd_buffer_queue_setup(
 	unsigned int i, allocated, slots, limit;
 	bool create = *nplanes != 0;
 
+	/* A read or poll may have been waiting for the lock at disconnect. */
+	if (!dev_priv->v4l2_dev.dev)
+		return -ENODEV;
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0)
 	allocated = vb2_get_num_buffers(vq);
 	slots = vq->max_num_buffers;
@@ -409,20 +413,31 @@ static int fthd_v4l2_open(struct file *filp)
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	int ret;
 
-	/* Resume the camera (runtime_resume -> fthd_hw_up) and hold a runtime-PM
-	 * reference for as long as this handle stays open. */
-	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
-	if (ret < 0)
+	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
+	if (ret)
 		return ret;
 
-	ret = v4l2_fh_open(filp);
+	if (!dev_priv->v4l2_dev.dev) {
+		ret = -ENODEV;
+		goto out;
+	}
+
+	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
+	if (ret < 0)
+		goto out;
+
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		ret = -EIO;
+	else
+		ret = v4l2_fh_open(filp);
 	if (!ret) {
 		atomic_inc(&dev_priv->users);
 	} else {
 		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
 		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
 	}
-
+out:
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	return ret;
 }
 
@@ -431,14 +446,17 @@ static int fthd_v4l2_release(struct file *filp)
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	int ret;
 
-	ret = vb2_fop_release(filp);
-	atomic_dec(&dev_priv->users);
-
-	/* Release the PM reference; the camera autosuspends once the last
-	 * handle is gone and the idle delay elapses. */
-	pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
-	pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
-
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	if (dev_priv->v4l2_dev.dev) {
+		ret = _vb2_fop_release(filp, NULL);
+		atomic_dec(&dev_priv->users);
+		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
+		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
+	} else {
+		/* Disconnect has already drained the queue and dropped PM refs. */
+		ret = v4l2_fh_release(filp);
+	}
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	return ret;
 }
 
@@ -610,7 +628,8 @@ static int fthd_v4l2_ioctl_s_fmt_vid_cap(struct file *filp, void *priv,
 	if (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 
-	/* FIXME: Check if hardware is busy */
+	if (vb2_is_busy(&dev_priv->vb2_queue))
+		return -EBUSY;
 
 	ret = fthd_v4l2_adjust_format(dev_priv, &fmt->fmt.pix);
 	if (ret)
@@ -667,7 +686,6 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
 	struct fthd_private *dev_priv = video_drvdata(filp);
 	struct v4l2_fract *tpf = &parm->parm.capture.timeperframe;
 	u64 rate = FTHD_FRAME_RATE_MAX;
-	int ret;
 
 	if (parm->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -676,18 +694,12 @@ static int fthd_v4l2_ioctl_s_parm(struct file *filp, void *priv,
 			       tpf->numerator);
 	rate = clamp_t(u64, rate, FTHD_FRAME_RATE_MIN, FTHD_FRAME_RATE_MAX);
 
-	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
-	if (ret)
-		return ret;
 	/* Rate commands take effect at channel start. Do not promise a live change. */
-	if (vb2_is_streaming(&dev_priv->vb2_queue)) {
-		ret = -EBUSY;
-	} else {
-		WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
-		ret = fthd_v4l2_ioctl_g_parm(filp, priv, parm);
-	}
-	mutex_unlock(&dev_priv->vb2_queue_lock);
-	return ret;
+	if (vb2_is_streaming(&dev_priv->vb2_queue))
+		return -EBUSY;
+
+	WRITE_ONCE(dev_priv->frame_rate, (u32)rate);
+	return fthd_v4l2_ioctl_g_parm(filp, priv, parm);
 }
 
 /* Report the sensor area the scaler reads from. V4L2_SEL_TGT_CROP is left
@@ -876,6 +888,15 @@ static const struct v4l2_ctrl_ops fthd_ctrl_ops = {
 	.s_ctrl = fthd_s_ctrl,
 };
 
+static void fthd_v4l2_device_release(struct v4l2_device *v4l2_dev)
+{
+	struct fthd_private *dev_priv =
+		container_of(v4l2_dev, struct fthd_private, v4l2_dev);
+
+	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	kfree(dev_priv);
+}
+
 int fthd_v4l2_register(struct fthd_private *dev_priv)
 {
 	struct v4l2_device *v4l2_dev = &dev_priv->v4l2_dev;
@@ -883,6 +904,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	struct vb2_queue *q;
 	int ret;
 
+	v4l2_dev->release = fthd_v4l2_device_release;
 	ret = v4l2_device_register(&dev_priv->pdev->dev, v4l2_dev);
 	if (ret) {
 		pr_err("v4l2_device_register: %d\n", ret);
@@ -902,7 +924,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	q->drv_priv = dev_priv;
 	q->ops = &vb2_queue_ops;
 	q->mem_ops = &vb2_dma_sg_memops;
-	q->buf_struct_size = 0;//sizeof(struct vpif_cap_buffer);
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6,8,0)
 	q->min_buffers_needed = 1;
@@ -913,7 +934,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 
 	ret = vb2_queue_init(q);
 	if (ret)
-		goto fail;
+		goto fail_vdev;
 
 	v4l2_ctrl_handler_init(&dev_priv->v4l2_ctrl_handler, 7);
 	v4l2_ctrl_new_std(&dev_priv->v4l2_ctrl_handler, &fthd_ctrl_ops,
@@ -934,12 +955,15 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 			  V4L2_CID_EXPOSURE_AUTO_PRIORITY, 0, 1, 1, 0);
 
 	if (dev_priv->v4l2_ctrl_handler.error) {
-		pr_err("failed to setup control handlers\n");
-		v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
-		goto fail;
+		ret = dev_priv->v4l2_ctrl_handler.error;
+		goto fail_ctrl;
 	}
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
 	dev_priv->alloc_ctx = vb2_dma_sg_init_ctx(&dev_priv->pdev->dev);
+	if (IS_ERR(dev_priv->alloc_ctx)) {
+		ret = PTR_ERR(dev_priv->alloc_ctx);
+		goto fail_ctrl;
+	}
 #endif
 	vdev->v4l2_dev = v4l2_dev;
 	strcpy(vdev->name, "Apple Facetime HD"); // XXX: Length?
@@ -947,6 +971,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	vdev->fops = &fthd_vdev_fops;
 	vdev->ioctl_ops = &fthd_ioctl_ops;
 	vdev->queue = q;
+	vdev->lock = q->lock;
 	vdev->release = video_device_release;
 	vdev->ctrl_handler = &dev_priv->v4l2_ctrl_handler;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,4,0)
@@ -954,11 +979,6 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 			    V4L2_CAP_STREAMING;
 #endif
 	video_set_drvdata(vdev, dev_priv);
-	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
-	if (ret) {
-		video_device_release(vdev);
-		goto fail_vdev;
-	}
 	/* Default to the sensor's native resolution (detected at probe), or the
 	 * generic ceiling if detection didn't run. */
 	dev_priv->fmt.fmt.width  = dev_priv->sensor_width  ? : FTHD_MAX_WIDTH;
@@ -969,9 +989,18 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 
 	fthd_v4l2_adjust_format(dev_priv, &dev_priv->fmt.fmt);
 
-	return 0;
-fail_vdev:
+	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
+	if (!ret)
+		return 0;
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 8, 0)
+	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
+#endif
+fail_ctrl:
 	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	vb2_queue_release(q);
+fail_vdev:
+	video_device_release(vdev);
 fail:
 	v4l2_device_unregister(&dev_priv->v4l2_dev);
 	return ret;
@@ -979,11 +1008,18 @@ fail:
 
 void fthd_v4l2_unregister(struct fthd_private *dev_priv)
 {
+	int users;
 
-	v4l2_ctrl_handler_free(&dev_priv->v4l2_ctrl_handler);
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	video_unregister_device(dev_priv->videodev);
+	vb2_queue_release(&dev_priv->vb2_queue);
+	dev_priv->vb2_queue.owner = NULL;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
 #endif
-	video_unregister_device(dev_priv->videodev);
+	users = atomic_xchg(&dev_priv->users, 0);
+	while (users--)
+		pm_runtime_put_noidle(&dev_priv->pdev->dev);
 	v4l2_device_unregister(&dev_priv->v4l2_dev);
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 }
