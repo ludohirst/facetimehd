@@ -78,13 +78,17 @@ static ssize_t fthd_store_debug(struct file *file, const char __user *user_buf,
 		return -EINVAL;
 	cmd.show_errors = 1;
 
-	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
-	if (ret < 0)
+	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
+	if (ret)
 		return ret;
 
-	ret = fthd_isp_debug_cmd(dev_priv, opcode, &cmd, sizeof(cmd), NULL);
-	pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
-	pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
+	ret = fthd_camera_get(dev_priv);
+	if (!ret) {
+		ret = fthd_isp_debug_cmd(dev_priv, opcode, &cmd, sizeof(cmd), NULL);
+		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
+		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
+	}
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	if (ret)
 		return ret;
 
@@ -101,10 +105,14 @@ static int seq_channel_read(struct seq_file *seq, struct fthd_private *dev_priv,
 	char pos;
 	u32 entry;
 
-	/* Resume can replace all channels. Resolve the slot only afterwards. */
-	ret = fthd_pm_resume_and_get(dev);
-	if (ret < 0)
+	ret = mutex_lock_interruptible(&dev_priv->vb2_queue_lock);
+	if (ret)
 		return ret;
+
+	/* Resume can replace all channels. Resolve the slot only afterwards. */
+	ret = fthd_camera_get(dev_priv);
+	if (ret < 0)
+		goto unlock;
 
 	chan = *slot;
 	if (!chan) {
@@ -128,6 +136,8 @@ static int seq_channel_read(struct seq_file *seq, struct fthd_private *dev_priv,
 out:
 	pm_runtime_mark_last_busy(dev);
 	pm_runtime_put_autosuspend(dev);
+unlock:
+	mutex_unlock(&dev_priv->vb2_queue_lock);
 	return ret;
 }
 
