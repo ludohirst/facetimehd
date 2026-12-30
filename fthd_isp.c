@@ -221,13 +221,14 @@ static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const ch
 	return NULL;
 }
 
-static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int num_channels)
+static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, u32 num_channels)
 {
 	struct isp_channel_info info;
 	struct fw_channel *chan;
-	int i;
+	u32 i;
 
-	if (!num_channels)
+	if (!num_channels || num_channels > 32 || offset > dev_priv->s2_mem_len ||
+	    (num_channels - 1) * 256 + sizeof(info) > dev_priv->s2_mem_len - offset)
 		return -EINVAL;
 
 	dev_priv->channels = kzalloc(num_channels * sizeof(struct fw_channel *), GFP_KERNEL);
@@ -238,6 +239,13 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int 
 
 	for(i = 0; i < num_channels; i++) {
 		FTHD_S2_MEMCPY_FROMIO(&info, offset + i * 256, sizeof(info));
+		info.name[sizeof(info.name) - 1] = '\0';
+		if (info.source > 3 || !info.size ||
+		    info.offset > dev_priv->s2_mem_len ||
+		    info.size > (dev_priv->s2_mem_len - info.offset) / FTHD_RINGBUF_ENTRY_SIZE) {
+			dev_err(&dev_priv->pdev->dev, "Invalid IPC channel %u\n", i);
+			return -EINVAL;
+		}
 
 		chan = kzalloc(sizeof(struct fw_channel), GFP_KERNEL);
 		if (!chan)

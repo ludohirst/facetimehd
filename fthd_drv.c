@@ -277,9 +277,6 @@ static void fthd_irq_work(struct work_struct *work)
 
 		for(i = 0; i < dev_priv->num_channels; i++) {
 			chan = dev_priv->channels[i];
-
-
-			BUG_ON(chan->source > 3);
 			if (!((0x10 << chan->source) & pending))
 				continue;
 			fthd_handle_irq(dev_priv, chan);
