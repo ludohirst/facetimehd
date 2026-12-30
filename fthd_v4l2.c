@@ -459,14 +459,11 @@ static int fthd_v4l2_open(struct file *filp)
 		goto out;
 	}
 
-	ret = fthd_pm_resume_and_get(&dev_priv->pdev->dev);
+	ret = fthd_camera_get(dev_priv);
 	if (ret < 0)
 		goto out;
 
-	if (!READ_ONCE(dev_priv->irq_enabled))
-		ret = -EIO;
-	else
-		ret = v4l2_fh_open(filp);
+	ret = v4l2_fh_open(filp);
 	if (!ret) {
 		atomic_inc(&dev_priv->users);
 	} else {

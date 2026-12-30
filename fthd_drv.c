@@ -528,8 +528,7 @@ static void fthd_hw_release(struct fthd_private *dev_priv)
 	pci_disable_device(pdev);
 }
 
-/* Power up and start the camera hardware: PCI, DMA buffers, ISP and firmware.
- * Called from probe() and from runtime/system resume. */
+/* Probe discovers the sensor. Subsequent starts run with a PM reference. */
 static int fthd_hw_up(struct fthd_private *dev_priv)
 {
 	int ret;
@@ -549,6 +548,10 @@ static int fthd_hw_up(struct fthd_private *dev_priv)
 	ret = fthd_firmware_start(dev_priv);
 	if (ret)
 		goto fail;
+	if (!READ_ONCE(dev_priv->irq_enabled)) {
+		ret = -EIO;
+		goto fail;
+	}
 
 	dev_priv->hw_active = true;
 	return 0;
@@ -567,6 +570,38 @@ static void fthd_hw_down(struct fthd_private *dev_priv)
 	dev_priv->hw_active = false;
 	fthd_stop_firmware(dev_priv);
 	fthd_hw_release(dev_priv);
+}
+
+/* PCI restores D0 on resume. Start the ISP here so a failed firmware boot
+ * fails this open without latching a runtime PM error on older kernels.
+ * A stalled ISP must also be restarted when autosuspend is disabled.
+ */
+int fthd_camera_get(struct fthd_private *dev_priv)
+{
+	struct device *dev = &dev_priv->pdev->dev;
+	int ret;
+
+	lockdep_assert_held(&dev_priv->vb2_queue_lock);
+	ret = fthd_pm_resume_and_get(dev);
+	if (ret < 0)
+		return ret;
+
+	if (dev_priv->hw_active && READ_ONCE(dev_priv->irq_enabled))
+		return 0;
+
+	if (atomic_read(&dev_priv->users)) {
+		ret = -EIO;
+	} else {
+		fthd_hw_down(dev_priv);
+		if (dev_priv->vb2_queue.error)
+			vb2_queue_release(&dev_priv->vb2_queue);
+		ret = fthd_hw_up(dev_priv);
+	}
+	if (ret) {
+		pm_runtime_mark_last_busy(dev);
+		pm_runtime_put_autosuspend(dev);
+	}
+	return ret;
 }
 
 static int fthd_pci_probe(struct pci_dev *pdev,
@@ -658,20 +693,10 @@ static int fthd_runtime_suspend(struct device *dev)
 	return 0;
 }
 
-static int fthd_runtime_resume(struct device *dev)
-{
-	struct fthd_private *dev_priv = dev_get_drvdata(dev);
-
-	if (!dev_priv)
-		return 0;
-
-	return fthd_hw_up(dev_priv);
-}
-
 static const struct dev_pm_ops fthd_pm_ops = {
 	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
 				pm_runtime_force_resume)
-	SET_RUNTIME_PM_OPS(fthd_runtime_suspend, fthd_runtime_resume, NULL)
+	SET_RUNTIME_PM_OPS(fthd_runtime_suspend, NULL, NULL)
 };
 #endif /* CONFIG_PM */
 
