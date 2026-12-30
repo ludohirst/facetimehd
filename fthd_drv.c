@@ -237,7 +237,7 @@ static void fthd_irq_work(struct work_struct *work)
 	u32 pending;
 	int i, loops, ret;
 
-	for (loops = 0; loops < 500; loops++) {
+	for (loops = 0; ; loops++) {
 		spin_lock_irq(&dev_priv->io_lock);
 		if (!dev_priv->irq_enabled) {
 			spin_unlock_irq(&dev_priv->io_lock);
@@ -250,6 +250,12 @@ static void fthd_irq_work(struct work_struct *work)
 			pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
 			spin_unlock_irq(&dev_priv->io_lock);
 			return;
+		}
+
+		/* The last allowed pass may have cleared the final interrupt. */
+		if (loops == 500) {
+			spin_unlock_irq(&dev_priv->io_lock);
+			break;
 		}
 
 		pci_write_config_dword(dev_priv->pdev, 0x94, 0);
