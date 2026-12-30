@@ -2,9 +2,9 @@ name: Build facetimehd
 
 on:
   push:
-    branches: [runtime-pm-dev]
+    branches: [runtime-pm-dev, runtime-pm-ci]
   pull_request:
-    branches: [runtime-pm-dev]
+    branches: [runtime-pm-dev, runtime-pm-ci]
 
 permissions:
   contents: read

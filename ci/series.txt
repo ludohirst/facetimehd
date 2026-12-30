@@ -1,0 +1,46 @@
+FaceTime HD runtime PM
+
+Review the 16 patches from runtime-pm-base to runtime-pm-patches.
+Apply them in order on the base. They depend on changes still under
+review in patjak/facetimehd.
+
+    base  36f31dd690c0bf14d963ce38627d9cb0d91dc676
+    tip   bb2dbcc99a01caf9324121d760c20e6814f29591
+
+    git log --reverse --oneline 36f31dd..bb2dbcc
+    git format-patch --base=36f31dd 36f31dd..bb2dbcc
+
+The base starts from master at 4159eef and retains the original commits.
+
+    3390912  jonathanmaxberman, runtime PM (PR 372)
+    f4e3f40  runtime-pm-fixes, including John Cameron Furey's ISP cleanup
+    170e567  ghostzali, IRQ and probe cleanup (PR 378)
+    b90aa67  Viorel Cernateanu, missing CMPE result (PR 374)
+    2d4e4e6  Viorel Cernateanu, buffer ordering at stream start (PR 379)
+
+Merge 851a5af reconciles probe, resume and teardown. The series keeps the
+ordering from PR 379 and holds early frames until every initial submission
+succeeds. PR 371 changes the same mapping code and needs separate review.
+The series leaves ASPM policy alone.
+
+runtime-pm-ci adds the regression tests, kernel builds and Fedora packaging
+to the same driver files as bb2dbcc and runtime-pm-dev at e307c01. See
+ci/README.txt for the build and test commands.
+
+Hardware results from the earlier build a3f68ae
+
+MacBook10,1, Broadcom 14e4:1570, Fedora 45, Linux 7.3.11-300.fc45.x86_64.
+The camera and bridge reached D3hot with power/control set to auto.
+All 50 wake and capture cycles passed with 30 frames each. Median time to
+first frame was 872 ms for read and 873 ms for mmap. Two open handles,
+a 300-frame mmap stream, GNOME Camera and Chromium also passed.
+
+With the camera idle and the external camera helper disabled, the module
+stayed loaded through one S3 cycle per policy. Both captured 60 frames
+after wake. Kernel resume from NVS restore to suspend exit took 203.7 ms
+with auto and 588.6 ms with on. Both logged the existing i915 warning.
+
+The idle power tests showed no battery saving. D3cold was unverified.
+The later recovery patches defer ISP startup until first use after resume.
+The timings above predate that change. The revised recovery paths have
+only been tested in simulation. An open V4L2 handle still blocks suspend.

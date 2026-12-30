@@ -38,8 +38,9 @@ release, PCI ID and firmware declaration. Nothing is installed or loaded.
 
 Experimental Fedora 45 akmod
 
-Download facetimehd-pm-fedora45-x86_64 from a successful runtime-pm-dev
-push and unpack it in an empty directory. Or build it from a clean checkout.
+Download facetimehd-pm-fedora45-x86_64 from a successful runtime-pm-dev or
+runtime-pm-ci push and unpack it in an empty directory. See series.txt for
+the driver revisions under review. Or build it from a clean checkout.
 
     podman build --target akmod -f ci/Dockerfile \
         --build-arg "SNAPSHOT=$(git log -1 --format=%ct.git%h --abbrev=12)" \
