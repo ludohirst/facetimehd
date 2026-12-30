@@ -114,6 +114,7 @@ struct fthd_private {
 	struct isp_mem_obj *heap;
 	struct isp_mem_obj *fw_args;
 	struct list_head shared_allocs;
+	struct list_head deferred_cmds;
 
 	/* Firmware channels */
 	int num_channels;
