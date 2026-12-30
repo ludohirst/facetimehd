@@ -154,97 +154,79 @@ static void sharedmalloc_handler(struct fthd_private *dev_priv,
 }
 
 
-static void terminal_handler(struct fthd_private *dev_priv,
-				 struct fw_channel *chan,
-				 u32 entry)
+static int terminal_handler(struct fthd_private *dev_priv,
+			    struct fw_channel *chan, u32 entry)
 {
-	u32 request_size, response_size, address;
+	u32 size, address;
 	char buf[512];
 
-	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
-	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
-	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~ 3;
+	size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
+	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & ~3U;
+	if (address && size) {
+		size = min_t(u32, size, sizeof(buf));
+		if (address > dev_priv->s2_mem_len ||
+		    size > dev_priv->s2_mem_len - address)
+			return -EINVAL;
+		FTHD_S2_MEMCPY_FROMIO(buf, address, size);
+		pr_info("FWMSG: %.*s", size, buf);
+	}
 
-	if (!address || !request_size)
-		return;
-
-	if (request_size > 512)
-		request_size = 512;
-	FTHD_S2_MEMCPY_FROMIO(buf, address, request_size);
-	pr_info("FWMSG: %.*s", request_size, buf);
+	return fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
 }
 
-static void buf_t2h_handler(struct fthd_private *dev_priv,
-			    struct fw_channel *chan,
-			    u32 entry)
+static int buf_t2h_handler(struct fthd_private *dev_priv,
+			   struct fw_channel *chan, u32 entry)
 {
-	u32 request_size, response_size, address;
-	int ret;
+	u32 request_size, response_size, address, offset;
+
 	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
 	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
 	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
+	offset = address & ~3U;
+	if ((address & 1) || offset > dev_priv->s2_mem_len ||
+	    sizeof(struct dma_descriptor_list) > dev_priv->s2_mem_len - offset)
+		return -EINVAL;
 
-	if (address & 1)
-		return;
-
-
-	fthd_buffer_return_handler(dev_priv, address & ~3, request_size);
-	ret = fthd_channel_ringbuf_send(dev_priv, chan, (response_size & 0x10000000) ? address : 0,
-					0, 0x80000000, NULL);
-	if (ret)
-		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-
+	fthd_buffer_return_handler(dev_priv, offset, request_size);
+	return fthd_channel_ringbuf_send(dev_priv, chan,
+					 (response_size & 0x10000000) ? address : 0,
+					 0, 0x80000000, NULL);
 }
 
-static void io_t2h_handler(struct fthd_private *dev_priv,
-				 struct fw_channel *chan,
-				 u32 entry)
+static int fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan)
 {
-	int ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
-	if (ret)
-		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-
-}
-
-static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *chan)
-{
-	u32 entry;
+	u32 entry, i;
 	int ret;
 
-	if (chan == dev_priv->channel_io) {
-		pr_debug("IO channel ready\n");
+	if (chan == dev_priv->channel_io || chan == dev_priv->channel_buf_h2t ||
+	    chan == dev_priv->channel_debug) {
 		wake_up_interruptible(&chan->wq);
-		return;
+		return 0;
 	}
 
-	if (chan == dev_priv->channel_buf_h2t) {
-		pr_debug("H2T channel ready\n");
-		wake_up_interruptible(&chan->wq);
-		return;
-	}
-
-	if (chan == dev_priv->channel_debug) {
-		pr_debug("DEBUG channel ready\n");
-		wake_up_interruptible(&chan->wq);
-		return;
-	}
-
-	while (READ_ONCE(dev_priv->irq_enabled) &&
-	       (entry = fthd_channel_ringbuf_receive(dev_priv, chan)) != (u32)-1) {
-		pr_debug("channel %s: message available, address %08x\n", chan->name, FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS));
+	/* Process at most a full ring per pass, even if the ISP refills it. */
+	for (i = 0; i < chan->size; i++) {
+		if (!READ_ONCE(dev_priv->irq_enabled))
+			break;
+		entry = fthd_channel_ringbuf_receive(dev_priv, chan);
+		if (entry == (u32)-1)
+			break;
 		if (chan == dev_priv->channel_shared_malloc) {
 			sharedmalloc_handler(dev_priv, chan, entry);
-		} else if (chan == dev_priv->channel_terminal) {
-			terminal_handler(dev_priv, chan, entry);
-			ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
-			if (ret)
-				pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
-		} else if (chan == dev_priv->channel_buf_t2h) {
-			buf_t2h_handler(dev_priv, chan, entry);
-		} else if (chan == dev_priv->channel_io_t2h) {
-			io_t2h_handler(dev_priv, chan, entry);
+			continue;
 		}
+		if (chan == dev_priv->channel_terminal)
+			ret = terminal_handler(dev_priv, chan, entry);
+		else if (chan == dev_priv->channel_buf_t2h)
+			ret = buf_t2h_handler(dev_priv, chan, entry);
+		else if (chan == dev_priv->channel_io_t2h)
+			ret = fthd_channel_ringbuf_send(dev_priv, chan, 0, 0, 0, NULL);
+		else
+			break;
+		if (ret)
+			return ret;
 	}
+	return 0;
 }
 
 void fthd_camera_abort(struct fthd_private *dev_priv)
@@ -269,7 +251,7 @@ static void fthd_irq_work(struct work_struct *work)
 	struct fthd_private *dev_priv = container_of(work, struct fthd_private, irq_work);
 	struct fw_channel *chan;
 	u32 pending;
-	int i, loops;
+	int i, loops, ret;
 
 	for (loops = 0; loops < 500; loops++) {
 		spin_lock_irq(&dev_priv->io_lock);
@@ -294,11 +276,17 @@ static void fthd_irq_work(struct work_struct *work)
 			chan = dev_priv->channels[i];
 			if (!((0x10 << chan->source) & pending))
 				continue;
-			fthd_handle_irq(dev_priv, chan);
+			ret = fthd_handle_irq(dev_priv, chan);
+			if (ret) {
+				dev_err(&dev_priv->pdev->dev,
+					"Failed to service %s (%d)\n", chan->name, ret);
+				goto abort;
+			}
 		}
 	}
 
 	dev_err(&dev_priv->pdev->dev, "Stuck camera interrupt\n");
+abort:
 	/* Only teardown may free the IRQ and wait for this worker. */
 	fthd_camera_abort(dev_priv);
 }
