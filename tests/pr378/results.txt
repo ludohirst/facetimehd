@@ -1,0 +1,107 @@
+== IRQ ==
+Revision 170e567d8efb313c0b5c9dd30b4f3d1be99dbdc1
+normal IRQ and allocation/free controls passed
+kzalloc persistent first dispatch attempts=1024 status_reads=1 replies=0 idx=0 harness cutoff
+allocate_resource persistent first dispatch attempts=1024 status_reads=1 replies=0 idx=0 harness cutoff
+kzalloc once first dispatch attempts=2 status_reads=2 replies=1 idx=1 returned
+allocate_resource once first dispatch attempts=2 status_reads=2 replies=1 idx=1 returned
+zero size: size_reads=1024 attempts=0 replies=0 idx=0 harness cutoff
+pending=499 clears=499 reads=500 left=0 disable_irq=0 final_0x200_write=1
+pending=500 clears=500 reads=500 left=0 disable_irq=1 final_0x200_write=1
+pending=501 clears=500 reads=500 left=1 disable_irq=1 final_0x200_write=1
+pending=-1 clears=500 reads=500 left=-1 disable_irq=1 final_0x200_write=1
+remove during quiet worker: at free_irq ISP=0xf8 cfg94=0, after free_irq writes_of_0x200_to_0x94=1 disable_irq=0, final ISP=0 cfg94=0
+remove during stuck worker: at free_irq ISP=0xf8 cfg94=0, after free_irq writes_of_0x200_to_0x94=1 disable_irq=1, final ISP=0 cfg94=0
+synthetic continuous refill: 1024 replies, 1 status read (harness cutoff)
+Revision eef18d7e5e5d26ee970fbc01cb759d81ed22657b
+normal IRQ and allocation/free controls passed
+kzalloc persistent first dispatch attempts=1 status_reads=2 replies=0 idx=0 returned
+  after next matching IRQ attempts=2 replies=0 idx=0
+allocate_resource persistent first dispatch attempts=1 status_reads=2 replies=0 idx=0 returned
+  after next matching IRQ attempts=2 replies=0 idx=0
+kzalloc once first dispatch attempts=1 status_reads=2 replies=0 idx=0 returned
+  after next matching IRQ attempts=2 replies=1 idx=1
+allocate_resource once first dispatch attempts=1 status_reads=2 replies=0 idx=0 returned
+  after next matching IRQ attempts=2 replies=1 idx=1
+zero size: size_reads=1 attempts=0 replies=0 idx=0 returned
+two matching pending passes in one worker: one failure then one successful reply
+permanently asserted bit + persistent failure: 500 attempts in 500 passes, disable_irq once
+pending=499 clears=499 reads=500 left=0 disable_irq=0 final_0x200_write=1
+pending=500 clears=500 reads=500 left=0 disable_irq=1 final_0x200_write=0
+pending=501 clears=500 reads=500 left=1 disable_irq=1 final_0x200_write=0
+pending=-1 clears=500 reads=500 left=-1 disable_irq=1 final_0x200_write=0
+remove during quiet worker: at free_irq ISP=0 cfg94=0, after free_irq writes_of_0x200_to_0x94=1 disable_irq=0, final ISP=0 cfg94=0
+remove during stuck worker: at free_irq ISP=0 cfg94=0, after free_irq writes_of_0x200_to_0x94=0 disable_irq=1, final ISP=0 cfg94=0
+synthetic continuous refill: 1024 replies, 1 status read (harness cutoff)
+IRQ traces matched. See README for remaining observations.
+== PCI ==
+PCI model 170e567d8efb313c0b5c9dd30b4f3d1be99dbdc1
+  normal remove: free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0xf8, PCI[0x94]=0x200
+  start error: free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0xf8, PCI[0x94]=0x200
+  remove, powerdown timeout: free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0xf8, PCI[0x94]=0x200
+  PASS one PCI device across eight failed resumes and eight retries.
+  PASS no interrupt-control writes on early failure, including after IRQ registration.
+  26 fault cases (19 sites + 7 nonempty ioremap failure combinations) x probe/resume.
+  Includes a synthetic fatal return at the set-file boundary (normally non-fatal).
+  PCI resources balanced. Null-state remove, suspend and retry passed after every failed resume.
+  Control: enable values still present at free_irq on start error and remove.
+  Additional controls passed: success, -EBUSY for open user, 32-bit DMA fallback, optional resolution failure, remove after firmware powerdown timeout. Printed IRQ order is a register-write trace only.
+PCI model eef18d7e5e5d26ee970fbc01cb759d81ed22657b
+  normal remove: ISP-mask PCI-mask free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0, PCI[0x94]=0
+  start error: ISP-mask PCI-mask free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0, PCI[0x94]=0
+  remove, powerdown timeout: ISP-mask PCI-mask free_irq drain ISP-mask ISP-release ISP-mask PCI-mask buffer-release | at free_irq ISP_IRQ_ENABLE=0, PCI[0x94]=0
+  PASS one PCI device across eight failed resumes and eight retries.
+  PASS no interrupt-control writes on early failure, including after IRQ registration.
+  26 fault cases (19 sites + 7 nonempty ioremap failure combinations) x probe/resume.
+  Includes a synthetic fatal return at the set-file boundary (normally non-fatal).
+  PCI resources balanced. Null-state remove, suspend and retry passed after every failed resume.
+  PASS mask writes precede free_irq, drain precedes resource release.
+  Additional controls passed: success, -EBUSY for open user, 32-bit DMA fallback, optional resolution failure, remove after firmware powerdown timeout. Printed IRQ order is a register-write trace only.
+== ISP ==
+ISP model 170e567d8efb313c0b5c9dd30b4f3d1be99dbdc1
+  normal shutdown: 0 live reservations, 0 live objects, num_channels=0
+  20 host allocation failures checked, 0 with resources outstanding (root, firmware, queue, heap, args, channel table, channels, names)
+  4 resource reservation failures, all returned -ENOMEM, no resources retained
+  firmware missing returned -ENOENT, fresh init with firmware succeeded
+  missing reservation and misalignment, both firmware handles released
+  firmware 8 MiB accepted, 8 MiB + 1 returned -EFBIG before copy
+  queue size + 1 wrapped to zero, model rejected the zero-length reservation
+  handshake timeouts, channel count limits, missing channel, heap limits matched expectations
+  Known on both revisions: zero heap returned success, 0 rings initialised, no IO channel
+  calibration loaded: return 0, commands 1, released 2/2 firmware handles
+  calibration absent: return 0, commands 0, released 1/1 firmware handles
+  calibration command error: return 0, commands 1, released 2/2 firmware handles
+  calibration no sensor match: return 0, commands 0, released 1/1 firmware handles
+  calibration allocation failure: return 0, commands 0, released 2/2 firmware handles
+  calibration reservation failure: return 0, commands 0, released 2/2 firmware handles
+  calibration selection model MacBookPro12,1 with simulated sensor 0x9770, id0 5 -> facetimehd/1871_01XX.dat
+  calibration selection model MacBookAir7,2 with simulated sensor 0x9770, id0 5 -> facetimehd/1771_01XX.dat
+  Control: SHAREDMALLOC handler returns void on all three failures, no replies
+  shared allocation with firmware free: released
+  Known on both revisions: no firmware free: 1 live reservation(s) including 1 shared allocation after uninit
+  Known on both revisions: stubbed reply error: 1 live reservation(s) including 1 shared allocation after uninit
+  57 model cases matched expected behaviour, including known gaps
+ISP model eef18d7e5e5d26ee970fbc01cb759d81ed22657b
+  normal shutdown: 0 live reservations, 0 live objects, num_channels=0
+  20 host allocation failures checked, 0 with resources outstanding (root, firmware, queue, heap, args, channel table, channels, names)
+  4 resource reservation failures, all returned -ENOMEM, no resources retained
+  firmware missing returned -ENOENT, fresh init with firmware succeeded
+  missing reservation and misalignment, both firmware handles released
+  firmware 8 MiB accepted, 8 MiB + 1 returned -EFBIG before copy
+  queue size + 1 wrapped to zero, model rejected the zero-length reservation
+  handshake timeouts, channel count limits, missing channel, heap limits matched expectations
+  Known on both revisions: zero heap returned success, 0 rings initialised, no IO channel
+  calibration loaded: return 0, commands 1, released 2/2 firmware handles
+  calibration absent: return 0, commands 0, released 1/1 firmware handles
+  calibration command error: return 0, commands 1, released 2/2 firmware handles
+  calibration no sensor match: return 0, commands 0, released 1/1 firmware handles
+  calibration allocation failure: return 0, commands 0, released 2/2 firmware handles
+  calibration reservation failure: return 0, commands 0, released 2/2 firmware handles
+  calibration selection model MacBookPro12,1 with simulated sensor 0x9770, id0 5 -> facetimehd/1871_01XX.dat
+  calibration selection model MacBookAir7,2 with simulated sensor 0x9770, id0 5 -> facetimehd/1771_01XX.dat
+  SHAREDMALLOC returned -EINVAL (zero size) and -ENOMEM (host and reservation failures), no replies
+  shared allocation with firmware free: released
+  Known on both revisions: no firmware free: 1 live reservation(s) including 1 shared allocation after uninit
+  Known on both revisions: stubbed reply error: 1 live reservation(s) including 1 shared allocation after uninit
+  57 model cases matched expected behaviour, including known gaps
+Expected observations reproduced, including the cases flagged in README.md.
