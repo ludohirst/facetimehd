@@ -141,30 +141,39 @@ static int fthd_buffer_queue_setup(
 	return 0;
 }
 
-static void fthd_buffer_cleanup(struct vb2_buffer *vb)
+static struct h2t_buf_ctx *fthd_find_buffer(struct fthd_private *dev_priv,
+					    struct vb2_buffer *vb)
 {
-	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
-	struct h2t_buf_ctx *ctx = NULL;
 	int i;
 
-	pr_debug("%p\n", vb);
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		if (dev_priv->h2t_bufs[i].vb == vb) {
-			ctx = dev_priv->h2t_bufs + i;
-			break;
-		};
-	}
-	if (!ctx || ctx->state == BUF_FREE)
-		return;
+	for (i = 0; i < FTHD_BUFFERS; i++)
+		if (dev_priv->h2t_bufs[i].vb == vb)
+			return &dev_priv->h2t_bufs[i];
+	return NULL;
+}
 
-	ctx->state = BUF_FREE;
-	ctx->vb = NULL;
-	isp_mem_destroy(ctx->dma_desc_obj);
-	for(i = 0; i < dev_priv->fmt.planes; i++) {
+static void fthd_free_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx)
+{
+	int i;
+
+	for (i = 0; i < dev_priv->fmt.planes; i++) {
 		iommu_free(dev_priv, ctx->plane[i]);
 		ctx->plane[i] = NULL;
 	}
+	isp_mem_destroy(ctx->dma_desc_obj);
 	ctx->dma_desc_obj = NULL;
+	ctx->state = BUF_FREE;
+	ctx->vb = NULL;
+}
+
+static void fthd_buffer_cleanup(struct vb2_buffer *vb)
+{
+	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
+	struct h2t_buf_ctx *ctx;
+
+	ctx = fthd_find_buffer(dev_priv, vb);
+	if (ctx)
+		fthd_free_buffer(dev_priv, ctx);
 }
 
 static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx *ctx)
@@ -175,7 +184,8 @@ static int fthd_send_h2t_buffer(struct fthd_private *dev_priv, struct h2t_buf_ct
 	pr_debug("sending buffer %p size %ld, ctx %p\n", ctx->vb, sizeof(ctx->dma_desc_list), ctx);
 	FTHD_S2_MEMCPY_TOIO(ctx->dma_desc_obj->offset, &ctx->dma_desc_list, sizeof(ctx->dma_desc_list));
 	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_buf_h2t,
-					ctx->dma_desc_obj->offset, 0x180, 0x30000000, &entry);
+					ctx->dma_desc_obj->offset, sizeof(ctx->dma_desc_list),
+					0x30000000, &entry);
 
 	if (ret) {
 		pr_err("%s: fthd_channel_ringbuf_send: %d\n", __FUNCTION__, ret);
@@ -227,43 +237,47 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
 {
 	struct fthd_private *dev_priv = vb2_get_drv_priv(vb->vb2_queue);
 	struct sg_table *sgtable;
-	struct h2t_buf_ctx *ctx = NULL;
+	struct h2t_buf_ctx *ctx;
 	struct dma_descriptor_list *dma_list;
-	int i;
+	int i, ret = 0;
 
-	pr_debug("%p\n", vb);
-	for(i = 0; i < FTHD_BUFFERS; i++) {
-		if (dev_priv->h2t_bufs[i].state == BUF_FREE ||
-		    (dev_priv->h2t_bufs[i].state == BUF_ALLOC && dev_priv->h2t_bufs[i].vb == vb)) {
-			ctx = dev_priv->h2t_bufs + i;
-			break;
-		}
+	BUILD_BUG_ON(sizeof(*dma_list) != 0x180);
+
+	ctx = fthd_find_buffer(dev_priv, vb);
+	if (ctx && ctx->state != BUF_ALLOC) {
+		ret = -EBUSY;
+		goto out;
 	}
-
-	if (!ctx)
-		return -ENOBUFS;
-
-	if (ctx->state == BUF_FREE) {
-		pr_debug("allocating new entry\n");
-		ctx->dma_desc_obj = isp_mem_create(dev_priv, FTHD_MEM_BUFFER, 0x180);
-		if (!ctx->dma_desc_obj)
-			return -ENOMEM;
-
+	if (!ctx) {
+		ctx = fthd_find_buffer(dev_priv, NULL);
+		if (!ctx) {
+			ret = -ENOBUFS;
+			goto out;
+		}
+		ctx->dma_desc_obj = isp_mem_create(dev_priv, FTHD_MEM_BUFFER,
+						   sizeof(*dma_list));
+		if (!ctx->dma_desc_obj) {
+			ret = -ENOMEM;
+			goto out;
+		}
 		ctx->vb = vb;
 		ctx->state = BUF_ALLOC;
 
-		for(i = 0; i < dev_priv->fmt.planes; i++) {
-		  sgtable = vb2_dma_sg_plane_desc(vb, i);
-		  ctx->plane[i] = iommu_allocate_sgtable(dev_priv, sgtable);
-		  if(!ctx->plane[i])
-			  goto err_free;
+		for (i = 0; i < dev_priv->fmt.planes; i++) {
+			sgtable = vb2_dma_sg_plane_desc(vb, i);
+			ctx->plane[i] = iommu_allocate_sgtable(dev_priv, sgtable);
+			if (!ctx->plane[i]) {
+				fthd_free_buffer(dev_priv, ctx);
+				ret = -ENOMEM;
+				goto out;
+			}
 		}
 	}
 
 	vb2_set_plane_payload(vb, 0, dev_priv->fmt.fmt.sizeimage);
 
 	dma_list = &ctx->dma_desc_list;
-	memset(dma_list, 0, 0x180);
+	memset(dma_list, 0, sizeof(*dma_list));
 
 	dma_list->field0 = 1;
 	dma_list->count = 1;
@@ -281,18 +295,8 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
 
 	dma_list->desc[0].tag = (u64)ctx;
 	init_waitqueue_head(&ctx->wq);
-	return 0;
-
-err_free:
-	for(i = 0; i < dev_priv->fmt.planes; i++) {
-		iommu_free(dev_priv, ctx->plane[i]);
-		ctx->plane[i] = NULL;
-	}
-	isp_mem_destroy(ctx->dma_desc_obj);
-	ctx->dma_desc_obj = NULL;
-	ctx->vb = NULL;
-	ctx->state = BUF_FREE;
-	return -ENOMEM;
+out:
+	return ret;
 }
 
 void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size)
