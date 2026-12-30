@@ -138,10 +138,11 @@ int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *ch
 {
 	long ret;
 
-	ret = wait_event_interruptible_timeout(chan->wq,
-					       !READ_ONCE(dev_priv->irq_enabled) ||
-					       fthd_ringbuf_ready(dev_priv, chan, entry),
-					       msecs_to_jiffies(timeout));
+	/* Once posted, wait for ownership to return even on ordinary signals. */
+	ret = wait_event_killable_timeout(chan->wq,
+					  !READ_ONCE(dev_priv->irq_enabled) ||
+					  fthd_ringbuf_ready(dev_priv, chan, entry),
+					  msecs_to_jiffies(timeout));
 	if (!READ_ONCE(dev_priv->irq_enabled))
 		return -EIO;
 	if (ret < 0)
