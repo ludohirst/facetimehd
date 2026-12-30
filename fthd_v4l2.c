@@ -141,11 +141,8 @@ static int fthd_buffer_queue_setup(
 	return 0;
 }
 
-/* The queue lock serializes user operations. The IRQ worker also owns
- * queued buffers, so use buffer_lock for context state and completion.
- */
 static struct h2t_buf_ctx *fthd_find_buffer(struct fthd_private *dev_priv,
-					     struct vb2_buffer *vb)
+					    struct vb2_buffer *vb)
 {
 	int i;
 
@@ -210,7 +207,8 @@ static int fthd_submit_buffer(struct fthd_private *dev_priv, struct h2t_buf_ctx 
 	FTHD_S2_MEMCPY_TOIO(ctx->dma_desc_obj->offset, &ctx->dma_desc_list,
 			    sizeof(ctx->dma_desc_list));
 	ret = fthd_channel_ringbuf_send(dev_priv, dev_priv->channel_buf_h2t,
-					ctx->dma_desc_obj->offset, 0x180, 0x30000000, &entry);
+					ctx->dma_desc_obj->offset, sizeof(ctx->dma_desc_list),
+					0x30000000, &entry);
 	if (ret)
 		goto out;
 	mutex_unlock(&dev_priv->buffer_lock);
@@ -255,6 +253,8 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
 	struct dma_descriptor_list *dma_list;
 	int i, ret = 0;
 
+	BUILD_BUG_ON(sizeof(*dma_list) != 0x180);
+
 	mutex_lock(&dev_priv->buffer_lock);
 	ctx = fthd_find_buffer(dev_priv, vb);
 	if (ctx && ctx->state != BUF_ALLOC) {
@@ -267,7 +267,8 @@ static int fthd_buffer_prepare(struct vb2_buffer *vb)
 			ret = -ENOBUFS;
 			goto out;
 		}
-		ctx->dma_desc_obj = isp_mem_create(dev_priv, FTHD_MEM_BUFFER, 0x180);
+		ctx->dma_desc_obj = isp_mem_create(dev_priv, FTHD_MEM_BUFFER,
+						   sizeof(*dma_list));
 		if (!ctx->dma_desc_obj) {
 			ret = -ENOMEM;
 			goto out;
@@ -310,7 +311,7 @@ out:
 	return ret;
 }
 
-int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size)
+int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset)
 {
 	struct dma_descriptor_list list;
 	unsigned int i, j;
@@ -419,8 +420,9 @@ static void fthd_stop_streaming(struct vb2_queue *vq)
 
 	ret = READ_ONCE(dev_priv->irq_enabled) ? fthd_stop_channel(dev_priv, 0) : -EIO;
 	if (!ret && !wait_event_timeout(vq->done_wq,
-			!atomic_read(&vq->owned_by_drv_count) ||
-			!READ_ONCE(dev_priv->irq_enabled), msecs_to_jiffies(2000)))
+					!atomic_read(&vq->owned_by_drv_count) ||
+					!READ_ONCE(dev_priv->irq_enabled),
+					msecs_to_jiffies(2000)))
 		ret = -ETIMEDOUT;
 	if (ret || !READ_ONCE(dev_priv->irq_enabled)) {
 		dev_warn(&dev_priv->pdev->dev, "Failed to drain camera buffers (%d)\n",
@@ -462,9 +464,9 @@ static int fthd_v4l2_open(struct file *filp)
 		goto out;
 
 	ret = v4l2_fh_open(filp);
-	if (!ret)
+	if (!ret) {
 		atomic_inc(&dev_priv->users);
-	else {
+	} else {
 		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
 		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
 	}
@@ -1025,7 +1027,7 @@ int fthd_v4l2_register(struct fthd_private *dev_priv)
 	if (!ret)
 		return 0;
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 8, 0)
 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
 #endif
 fail_ctrl:

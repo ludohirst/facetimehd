@@ -1,14 +1,15 @@
 FaceTime HD runtime PM
 
-Review the 16 patches from runtime-pm-base to runtime-pm-patches.
+Review the 16 patches from runtime-pm-base to runtime-pm-patches-v2.
 Apply them in order on the base. They depend on changes still under
 review in patjak/facetimehd.
 
     base  36f31dd690c0bf14d963ce38627d9cb0d91dc676
-    tip   bb2dbcc99a01caf9324121d760c20e6814f29591
+    tip   90e1648a68ec7a84446f35a046d68d15ecce9a40
 
-    git log --reverse --oneline 36f31dd..bb2dbcc
-    git format-patch --base=36f31dd 36f31dd..bb2dbcc
+    git log --reverse --oneline 36f31dd..90e1648
+    git format-patch --base=36f31dd 36f31dd..90e1648
+    git range-diff 36f31dd bb2dbcc 90e1648
 
 The base starts from master at 4159eef and retains the original commits.
 
@@ -23,9 +24,12 @@ ordering from PR 379 and holds early frames until every initial submission
 succeeds. PR 371 changes the same mapping code and needs separate review.
 The series leaves ASPM policy alone.
 
+The second revision simplifies ring ownership, checks the firmware buffer
+layout at build time and adjusts the power-down polling interval. The
+first revision remains on runtime-pm-patches at bb2dbcc.
+
 runtime-pm-ci adds the regression tests, kernel builds and Fedora packaging
-to the same driver files as bb2dbcc and runtime-pm-dev at e307c01. See
-ci/README.txt for the build and test commands.
+to the driver at 90e1648. See ci/README.txt for the build and test commands.
 
 Hardware results from the earlier build a3f68ae
 

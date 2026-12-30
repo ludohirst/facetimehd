@@ -14,6 +14,7 @@
 #define spin_unlock_irq spin_unlock
 #define msecs_to_jiffies(ms) (ms)
 #define msleep(ms) ((void)(ms))
+#define usleep_range(min_us, max_us) assert((min_us) <= (max_us))
 #define mdelay msleep
 #define wmb() ((void)0)
 #define pr_info(...) ((void)0)

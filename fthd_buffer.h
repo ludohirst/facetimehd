@@ -67,7 +67,7 @@ struct h2t_buf_ctx {
 extern int setup_buffers(struct fthd_private *dev_priv);
 extern int fthd_buffer_init(struct fthd_private *dev_priv);
 extern void fthd_buffer_exit(struct fthd_private *dev_priv);
-extern int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size);
+int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset);
 extern void fthd_buffer_queued_handler(struct fthd_private *dev_priv, u32 offset);
 extern struct iommu_obj *iommu_allocate_sgtable(struct fthd_private *dev_priv, struct sg_table *);
 extern void iommu_free(struct fthd_private *dev_priv, struct iommu_obj *obj);

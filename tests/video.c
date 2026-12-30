@@ -80,14 +80,12 @@ static void FTHD_S2_MEMCPY_FROMIO(void *dest, u32 offset, size_t size)
 	memcpy(dest, &packet, size);
 }
 
-int fthd_buffer_return_handler(struct fthd_private *, u32, int);
-
 static void complete(u64 tag)
 {
 	assert(!cam.buffer_lock.held);
 	packet.count = 1;
 	packet.desc[0].tag = tag;
-	assert(fthd_buffer_return_handler(&cam, 0, sizeof(packet)) == 0);
+	assert(fthd_buffer_return_handler(&cam, 0) == 0);
 }
 
 int fthd_channel_ringbuf_send(struct fthd_private *dev, struct fw_channel *chan,
@@ -227,7 +225,7 @@ static void restart(void)
 		packet.desc[1].tag = tags[i];
 		packet.desc[2].tag = tags[i];
 		packet.desc[3].tag = i ? tags[i - 1] : tags[i];
-		assert(fthd_buffer_return_handler(&cam, 0, sizeof(packet)) == 0);
+		assert(fthd_buffer_return_handler(&cam, 0) == 0);
 	}
 	assert(done == count && !q->owned_by_drv_count);
 	for (int i = 0; i < count; i++)

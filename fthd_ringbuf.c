@@ -23,6 +23,15 @@ u32 get_entry_addr(struct fthd_private *dev_priv,
 	return chan->offset + num * FTHD_RINGBUF_ENTRY_SIZE;
 }
 
+static bool fthd_ringbuf_ready(struct fthd_private *dev_priv,
+			       struct fw_channel *chan, u32 entry)
+{
+	u32 flags = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
+
+	/* Bit zero is set for a free H2T slot and clear for a T2H reply. */
+	return (flags & 1) == (chan->type == RINGBUF_TYPE_H2T);
+}
+
 void fthd_channel_ringbuf_dump(struct fthd_private *dev_priv, struct fw_channel *chan)
 {
 	u32 entry;
@@ -76,7 +85,7 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
 	spin_lock_irq(&chan->lock);
 	entry = get_entry_addr(dev_priv, chan, chan->ringbuf.idx);
 
-	if (!(FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0)) {
+	if (!fthd_ringbuf_ready(dev_priv, chan, entry)) {
 		spin_unlock_irq(&chan->lock);
 		return -EAGAIN;
 	}
@@ -91,7 +100,7 @@ int fthd_channel_ringbuf_send(struct fthd_private *dev_priv, struct fw_channel *
 	FTHD_S2_MEM_WRITE(request_size, entry + FTHD_RINGBUF_REQUEST_SIZE);
 	FTHD_S2_MEM_WRITE(response_size, entry + FTHD_RINGBUF_RESPONSE_SIZE);
 	wmb();
-	FTHD_S2_MEM_WRITE(data_offset | (chan->type == 0 ? 0 : 1),
+	FTHD_S2_MEM_WRITE(data_offset | (chan->type != RINGBUF_TYPE_H2T),
 			  entry + FTHD_RINGBUF_ADDRESS_FLAGS);
 	if (++chan->ringbuf.idx >= chan->size)
 		chan->ringbuf.idx = 0;
@@ -112,8 +121,7 @@ u32 fthd_channel_ringbuf_receive(struct fthd_private *dev_priv,
 
 	entry = get_entry_addr(dev_priv, chan, chan->ringbuf.idx);
 
-
-	if (!(FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^ (chan->type != 0))
+	if (!fthd_ringbuf_ready(dev_priv, chan, entry))
 		goto out;
 
 	ret = entry;
@@ -132,9 +140,9 @@ int fthd_channel_wait_ready(struct fthd_private *dev_priv, struct fw_channel *ch
 
 	/* Once posted, wait for ownership to return even on ordinary signals. */
 	ret = wait_event_killable_timeout(chan->wq,
-			!READ_ONCE(dev_priv->irq_enabled) ||
-			((FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS) & 1) ^
-			 (chan->type != 0)), msecs_to_jiffies(timeout));
+					  !READ_ONCE(dev_priv->irq_enabled) ||
+					  fthd_ringbuf_ready(dev_priv, chan, entry),
+					  msecs_to_jiffies(timeout));
 	if (!READ_ONCE(dev_priv->irq_enabled))
 		return -EIO;
 	if (ret < 0)

@@ -178,17 +178,17 @@ static int terminal_handler(struct fthd_private *dev_priv,
 static int buf_t2h_handler(struct fthd_private *dev_priv,
 			   struct fw_channel *chan, u32 entry)
 {
-	u32 request_size, response_size, address, offset;
+	u32 response_size, address, offset;
 
-	request_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_REQUEST_SIZE);
 	response_size = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE);
 	address = FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_ADDRESS_FLAGS);
 	offset = address & ~3U;
+	/* A return packet contains one fixed-size descriptor list. */
 	if ((address & 1) || offset > dev_priv->s2_mem_len ||
 	    sizeof(struct dma_descriptor_list) > dev_priv->s2_mem_len - offset)
 		return -EINVAL;
 
-	if (fthd_buffer_return_handler(dev_priv, offset, request_size))
+	if (fthd_buffer_return_handler(dev_priv, offset))
 		return -EINVAL;
 	return fthd_channel_ringbuf_send(dev_priv, chan,
 					 (response_size & 0x10000000) ? address : 0,
@@ -495,15 +495,12 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
 	if (ret)
 		return ret;
 
-	/* Query the sensor's native resolution now so fthd_v4l2_register()
-	 * can advertise it. Non-fatal: if it fails the V4L2 layer falls back
-	 * to a default size. */
+	/* V4L2 can fall back to a default size while the command ring works. */
 	ret = fthd_isp_cmd_channel_camera_config(dev_priv);
 	if (ret && !READ_ONCE(dev_priv->irq_enabled))
 		return ret;
 
 	return fthd_isp_cmd_set_loadfile(dev_priv);
-
 }
 
 /* Shared by failed bring-up and normal suspend after PCI setup. */

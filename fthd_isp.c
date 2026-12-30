@@ -289,7 +289,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, u32 offset, u32 
 	return 0;
 }
 
-/* The ISP may still own a command whose completion we never observed. */
+/* An unacknowledged command can still receive a late reply until reset. */
 static void isp_defer_command(struct fthd_private *dev_priv, struct isp_mem_obj *request)
 {
 	spin_lock_irq(&dev_priv->io_lock);
@@ -357,7 +357,6 @@ out:
 	return ret;
 
 abort:
-	/* A late reply could still write to this allocation until reset. */
 	if (response_len)
 		*response_len = 0;
 	isp_defer_command(dev_priv, request);
@@ -431,7 +430,7 @@ int isp_powerdown(struct fthd_private *dev_priv)
 	for (retries = 0; retries < 100; retries++) {
 		if (FTHD_ISP_REG_READ(0xc3000) == 0x8042006)
 			return 0;
-		msleep(10);
+		usleep_range(10000, 11000);
 	}
 	return -ETIMEDOUT;
 }
@@ -685,6 +684,7 @@ int fthd_isp_cmd_channel_camera_config(struct fthd_private *dev_priv)
 		return ret;
 	print_hex_dump_bytes("CAMCONF0 ", DUMP_PREFIX_OFFSET, &cmd, sizeof(cmd));
 
+	/* The payload starts with the native width and height as little-endian u16s. */
 	w = cmd.data[0] | (cmd.data[1] << 8);
 	h = cmd.data[2] | (cmd.data[3] << 8);
 	if (w && h) {
