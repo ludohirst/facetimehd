@@ -1,0 +1,56 @@
+name: Build facetimehd
+
+on:
+  push:
+    branches: [runtime-pm-dev]
+  pull_request:
+    branches: [runtime-pm-dev]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test camera recovery and buffer ownership
+        run: python3 tests/run.py
+
+  build:
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ubuntu20, ubuntu24, debian13, fedora45]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile and check the module
+        if: matrix.target != 'fedora45'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: docker build --progress=plain --target "$TARGET" -f ci/Dockerfile .
+      - name: Compile the module and test akmod installation and rollback
+        if: matrix.target == 'fedora45'
+        run: |
+          docker build --progress=plain --target akmod -f ci/Dockerfile \
+            --build-arg "SNAPSHOT=$(git log -1 --format=%ct.git%h --abbrev=12)" \
+            --output type=local,dest=rpms .
+          cd rpms
+          sha256sum -c SHA256SUMS
+      - name: Save the experimental Fedora 45 RPMs
+        if: matrix.target == 'fedora45' && github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: facetimehd-pm-fedora45-x86_64
+          path: |
+            rpms/*.rpm
+            rpms/SHA256SUMS
+          if-no-files-found: error
