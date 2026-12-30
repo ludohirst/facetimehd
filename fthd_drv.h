@@ -78,6 +78,7 @@ struct fthd_private {
 	struct v4l2_device v4l2_dev;
 	struct video_device *videodev;
 	struct mutex buffer_lock;
+	struct list_head pending_frames;
 	u64 buffer_tag;
 	bool stream_live;
 	atomic_t users;
@@ -143,7 +144,6 @@ struct fthd_private {
 
 	struct vb2_queue vb2_queue;
 	struct mutex vb2_queue_lock;
-	struct list_head buffer_queue;
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0)
 	struct vb2_alloc_ctx *alloc_ctx;
 #endif
