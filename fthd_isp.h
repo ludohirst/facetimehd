@@ -472,7 +472,6 @@ struct isp_mem_obj {
 	struct resource base;
 	unsigned int type;
 	resource_size_t size;
-	resource_size_t size_aligned;
 	unsigned long offset;
 };
 
