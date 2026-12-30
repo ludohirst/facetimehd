@@ -375,10 +375,10 @@ static void fthd_pci_teardown(struct pci_dev *pdev, struct fthd_private *dev_pri
 {
 	/* Drain debugfs users before dropping their driver data. */
 	fthd_debugfs_exit(dev_priv);
-	pci_set_drvdata(pdev, NULL);
 	fthd_v4l2_unregister(dev_priv);
+	pci_set_drvdata(pdev, NULL);
 	fthd_hw_down(dev_priv);
-	kfree(dev_priv);
+	v4l2_device_put(&dev_priv->v4l2_dev);
 }
 
 static void fthd_pci_remove(struct pci_dev *pdev)
@@ -620,7 +620,8 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 	return 0;
 
 fail_v4l2:
-	fthd_v4l2_unregister(dev_priv);
+	fthd_pci_teardown(pdev, dev_priv);
+	return ret;
 fail_hw:
 	fthd_hw_down(dev_priv);
 fail_free:
