@@ -22,6 +22,7 @@
 #include <linux/sched.h>
 #include <linux/wait.h>
 #include <linux/videodev2.h>
+#include <linux/pm_runtime.h>
 #include "fthd_drv.h"
 #include "fthd_hw.h"
 #include "fthd_isp.h"
@@ -32,12 +33,18 @@
 
 static void fthd_pci_release_mem(struct fthd_private *dev_priv)
 {
-	if (dev_priv->s2_io)
+	if (dev_priv->s2_io) {
 		iounmap(dev_priv->s2_io);
-	if (dev_priv->s2_mem)
+		dev_priv->s2_io = NULL;
+	}
+	if (dev_priv->s2_mem) {
 		iounmap(dev_priv->s2_mem);
-	if (dev_priv->isp_io)
+		dev_priv->s2_mem = NULL;
+	}
+	if (dev_priv->isp_io) {
 		iounmap(dev_priv->isp_io);
+		dev_priv->isp_io = NULL;
+	}
 
 	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_IO);
 	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_MEM);
@@ -242,7 +249,7 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
 static void fthd_irq_uninstall(struct fthd_private *dev_priv)
 {
 	free_irq(dev_priv->pdev->irq, dev_priv);
-	/* The handler can't queue new work anymore, wait for what is left */
+	/* The handler can no longer queue work. */
 	cancel_work_sync(&dev_priv->irq_work);
 }
 
@@ -281,8 +288,9 @@ static void fthd_irq_work(struct work_struct *work)
 
 	if (loops == 500) {
 		dev_err(&dev_priv->pdev->dev, "irq stuck, disabling\n");
-		/* Only mask it here, the remove path still has to free it */
-		disable_irq(dev_priv->pdev->irq);
+		/* Only teardown may free the IRQ and wait for this worker. */
+		fthd_irq_disable(dev_priv);
+		return;
 	}
 	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
 }
@@ -337,8 +345,30 @@ static int fthd_pci_set_dma_mask(struct fthd_private *dev_priv,
 
 static void fthd_stop_firmware(struct fthd_private *dev_priv)
 {
-		fthd_isp_cmd_stop(dev_priv);
+	fthd_isp_cmd_stop(dev_priv);
 	isp_powerdown(dev_priv);
+}
+
+/* Runtime-PM idle delay: power the camera hardware down this many ms after
+ * the last V4L2 handle closes.  Short enough to save power between uses, long
+ * enough not to thrash when an app quickly reopens the device. */
+#define FTHD_AUTOSUSPEND_DELAY_MS 2000
+
+/* Hardware bring-up / tear-down, split out of probe()/remove() so runtime PM
+ * can power the camera down and back up while the /dev/video0 node and
+ * dev_priv stay registered. */
+static int fthd_hw_up(struct fthd_private *dev_priv);
+static void fthd_hw_down(struct fthd_private *dev_priv);
+
+/* A resume attempt before removal or shutdown may have failed. */
+static void fthd_pci_teardown(struct pci_dev *pdev, struct fthd_private *dev_priv)
+{
+	/* Drain debugfs users before dropping their driver data. */
+	fthd_debugfs_exit(dev_priv);
+	pci_set_drvdata(pdev, NULL);
+	fthd_v4l2_unregister(dev_priv);
+	fthd_hw_down(dev_priv);
+	kfree(dev_priv);
 }
 
 static void fthd_pci_remove(struct pci_dev *pdev)
@@ -346,30 +376,30 @@ static void fthd_pci_remove(struct pci_dev *pdev)
 	struct fthd_private *dev_priv;
 
 	dev_priv = pci_get_drvdata(pdev);
-	/* Already torn down by a failed resume, which disabled the device */
 	if (!dev_priv)
 		return;
-	pci_set_drvdata(pdev, NULL);
 
-	fthd_debugfs_exit(dev_priv);
+	/* Balance the reference dropped in probe, even if resume failed. */
+	pm_runtime_get_noresume(&pdev->dev);
+	pm_runtime_dont_use_autosuspend(&pdev->dev);
 
-	fthd_v4l2_unregister(dev_priv);
+	fthd_pci_teardown(pdev, dev_priv);
+}
 
-	fthd_stop_firmware(dev_priv);
+static void fthd_pci_shutdown(struct pci_dev *pdev)
+{
+	struct fthd_private *dev_priv;
 
-	fthd_irq_uninstall(dev_priv);
+	dev_priv = pci_get_drvdata(pdev);
+	if (!dev_priv)
+		return;
 
-	isp_uninit(dev_priv);
+	/* get_sync holds a reference even when the resume fails. */
+	if (pm_runtime_get_sync(&pdev->dev) < 0)
+		dev_warn(&pdev->dev, "Could not resume camera for shutdown\n");
+	pm_runtime_dont_use_autosuspend(&pdev->dev);
 
-	fthd_hw_deinit(dev_priv);
-
-	fthd_buffer_exit(dev_priv);
-
-	pci_disable_msi(pdev);
-
-	fthd_pci_release_mem(dev_priv);
-	kfree(dev_priv);
-	pci_disable_device(pdev);
+	fthd_pci_teardown(pdev, dev_priv);
 }
 
 static int fthd_pci_init(struct fthd_private *dev_priv)
@@ -417,7 +447,6 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
 #endif
 
 	pci_set_master(pdev);
-	pci_set_drvdata(pdev, dev_priv);
 	return 0;
 
 fail_irq:
@@ -460,6 +489,69 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
 
 }
 
+/* Shared by failed bring-up and normal suspend after PCI setup. */
+static void fthd_hw_release(struct fthd_private *dev_priv)
+{
+	struct pci_dev *pdev = dev_priv->pdev;
+
+	if (dev_priv->isp_started)
+		fthd_irq_disable(dev_priv);
+	fthd_irq_uninstall(dev_priv);
+
+	if (dev_priv->isp_started) {
+		isp_uninit(dev_priv);
+		fthd_hw_deinit(dev_priv);
+		dev_priv->isp_started = false;
+	} else {
+		isp_release_resources(dev_priv);
+	}
+	fthd_buffer_exit(dev_priv);
+	pci_disable_msi(pdev);
+	fthd_pci_release_mem(dev_priv);
+	pci_disable_device(pdev);
+}
+
+/* Power up and start the camera hardware: PCI, DMA buffers, ISP and firmware.
+ * Called from probe() and from runtime/system resume. */
+static int fthd_hw_up(struct fthd_private *dev_priv)
+{
+	int ret;
+
+	ret = fthd_pci_init(dev_priv);
+	if (ret)
+		return ret;
+
+	ret = fthd_buffer_init(dev_priv);
+	if (ret)
+		goto fail;
+
+	ret = fthd_hw_init(dev_priv);
+	if (ret)
+		goto fail;
+
+	ret = fthd_firmware_start(dev_priv);
+	if (ret)
+		goto fail;
+
+	dev_priv->hw_active = true;
+	return 0;
+
+fail:
+	fthd_hw_release(dev_priv);
+	return ret;
+}
+
+/* Only a completed bring-up can accept firmware stop commands. */
+static void fthd_hw_down(struct fthd_private *dev_priv)
+{
+	if (!dev_priv->hw_active)
+		return;
+
+	dev_priv->hw_active = false;
+	fthd_stop_firmware(dev_priv);
+	fthd_hw_release(dev_priv);
+}
+
 static int fthd_pci_probe(struct pci_dev *pdev,
 			  const struct pci_device_id *entry)
 {
@@ -488,78 +580,79 @@ static int fthd_pci_probe(struct pci_dev *pdev,
 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
 
 	dev_priv->pdev = pdev;
+	pci_set_drvdata(pdev, dev_priv);
 
-	ret = fthd_pci_init(dev_priv);
+	ret = fthd_hw_up(dev_priv);
 	if (ret)
 		goto fail_free;
 
-	ret = fthd_buffer_init(dev_priv);
-	if (ret)
-		goto fail_irq;
-
-	ret = fthd_hw_init(dev_priv);
-	if (ret)
-		goto fail_irq;
-
-	ret = fthd_firmware_start(dev_priv);
-	if (ret)
-		goto fail_hw;
-
 	ret = fthd_v4l2_register(dev_priv);
 	if (ret)
-		goto fail_firmware;
+		goto fail_hw;
 
 	ret = fthd_debugfs_init(dev_priv);
 	if (ret)
 		goto fail_v4l2;
+
+	/* The camera is powered up now.  The PCI core enables runtime PM and
+	 * holds a reference across probe; release it so the device can
+	 * autosuspend (fthd_hw_down) once no V4L2 handle has been open for the
+	 * idle delay.  fthd_v4l2_open() resumes it on demand. */
+	pm_runtime_set_autosuspend_delay(&pdev->dev, FTHD_AUTOSUSPEND_DELAY_MS);
+	pm_runtime_use_autosuspend(&pdev->dev);
+	pm_runtime_mark_last_busy(&pdev->dev);
+	pm_runtime_put_autosuspend(&pdev->dev);
+
 	return 0;
+
 fail_v4l2:
 	fthd_v4l2_unregister(dev_priv);
-fail_firmware:
-	fthd_stop_firmware(dev_priv);
 fail_hw:
-	/* irq_work uses the channels and buffers, stop it before freeing them */
-	fthd_irq_uninstall(dev_priv);
-	isp_uninit(dev_priv);
-	fthd_hw_deinit(dev_priv);
-	goto fail_buffer;
-fail_irq:
-	fthd_irq_uninstall(dev_priv);
-fail_buffer:
-	fthd_buffer_exit(dev_priv);
-	pci_disable_msi(pdev);
-	fthd_pci_release_mem(dev_priv);
-	pci_disable_device(pdev);
-	/* A failed resume leaves the driver bound, don't leave a stale pointer */
-	pci_set_drvdata(pdev, NULL);
+	fthd_hw_down(dev_priv);
 fail_free:
+	pci_set_drvdata(pdev, NULL);
 	kfree(dev_priv);
 	return ret;
 }
 
 #ifdef CONFIG_PM
-static int fthd_pci_suspend(struct pci_dev *pdev, pm_message_t state)
+static int fthd_runtime_suspend(struct device *dev)
 {
-	struct fthd_private *dev_priv = pci_get_drvdata(pdev);
+	struct fthd_private *dev_priv = dev_get_drvdata(dev);
 
-	/* Tearing down the firmware and DMA mappings under an open V4L2 file
-	 * leaves the file handle pointing at freed driver state.  Refuse the
-	 * transition instead of risking a use-after-free on resume. */
-	if (dev_priv && atomic_read(&dev_priv->users)) {
-		dev_warn(&pdev->dev,
+	if (!dev_priv)
+		return 0;
+
+	/* Never tear the hardware down underneath an open V4L2 file: the handle
+	 * would point at freed state.  Runtime autosuspend only fires at
+	 * users==0, but a system-sleep transition can arrive while an app holds
+	 * the camera, so refuse it here as the old .suspend did. */
+	if (atomic_read(&dev_priv->users)) {
+		dev_warn(dev,
 			 "camera is in use; close video applications before suspend\n");
 		return -EBUSY;
 	}
 
-	fthd_pci_remove(pdev);
+	fthd_hw_down(dev_priv);
 
 	return 0;
 }
 
-static int fthd_pci_resume(struct pci_dev *pdev)
+static int fthd_runtime_resume(struct device *dev)
 {
-	return fthd_pci_probe(pdev, NULL);
+	struct fthd_private *dev_priv = dev_get_drvdata(dev);
+
+	if (!dev_priv)
+		return 0;
+
+	return fthd_hw_up(dev_priv);
 }
+
+static const struct dev_pm_ops fthd_pm_ops = {
+	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+				pm_runtime_force_resume)
+	SET_RUNTIME_PM_OPS(fthd_runtime_suspend, fthd_runtime_resume, NULL)
+};
 #endif /* CONFIG_PM */
 
 static const struct pci_device_id fthd_pci_id_table[] = {
@@ -571,11 +664,10 @@ static struct pci_driver fthd_pci_driver = {
 	.name = KBUILD_MODNAME,
 	.probe = fthd_pci_probe,
 	.remove = fthd_pci_remove,
-	.shutdown = fthd_pci_remove,
+	.shutdown = fthd_pci_shutdown,
 	.id_table = fthd_pci_id_table,
 #ifdef CONFIG_PM
-	.suspend = fthd_pci_suspend,
-	.resume = fthd_pci_resume,
+	.driver.pm = &fthd_pm_ops,
 #endif
 };
 
