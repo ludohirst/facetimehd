@@ -60,15 +60,12 @@ struct h2t_buf_ctx {
 	struct iommu_obj *plane[4];
 	struct isp_mem_obj *dma_desc_obj;
 	struct dma_descriptor_list dma_desc_list;
-	/* waitqueue for signaling buffer completion */
-	wait_queue_head_t wq;
-	int done;
 };
 
 extern int setup_buffers(struct fthd_private *dev_priv);
 extern int fthd_buffer_init(struct fthd_private *dev_priv);
 extern void fthd_buffer_exit(struct fthd_private *dev_priv);
-extern void fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size);
+extern int fthd_buffer_return_handler(struct fthd_private *dev_priv, u32 offset, int size);
 extern void fthd_buffer_queued_handler(struct fthd_private *dev_priv, u32 offset);
 extern struct iommu_obj *iommu_allocate_sgtable(struct fthd_private *dev_priv, struct sg_table *);
 extern void iommu_free(struct fthd_private *dev_priv, struct iommu_obj *obj);
