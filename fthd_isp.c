@@ -631,10 +631,18 @@ int fthd_isp_cmd_channel_info(struct fthd_private *dev_priv)
 	memset(&cmd, 0, sizeof(cmd));
 	len = sizeof(cmd);
 	ret = fthd_isp_cmd(dev_priv, CISP_CMD_CH_INFO_GET, &cmd, sizeof(cmd), &len);
+	if (ret)
+		return ret;
+	if (!cmd.sensor_count) {
+		dev_err(&dev_priv->pdev->dev, "Firmware reported no camera sensor\n");
+		return -ENODEV;
+	}
+
 	print_hex_dump_bytes("CHINFO ", DUMP_PREFIX_OFFSET, &cmd, sizeof(cmd));
 	pr_debug("sensor id: %04x %04x\n", cmd.sensorid0, cmd.sensorid1);
-	pr_debug("sensor count: %d\n", cmd.sensor_count);
-	pr_debug("camera module serial number string: %s\n", cmd.camera_module_serial_number);
+	pr_debug("sensor count: %u\n", cmd.sensor_count);
+	pr_debug("camera module serial number string: %.*s\n",
+		 (int)sizeof(cmd.camera_module_serial_number), cmd.camera_module_serial_number);
 	pr_debug("sensor serial number: %02X%02X%02X%02X%02X%02X%02X%02X\n",
 		 cmd.sensor_serial_number[0], cmd.sensor_serial_number[1],
 		 cmd.sensor_serial_number[2], cmd.sensor_serial_number[3],
@@ -642,8 +650,7 @@ int fthd_isp_cmd_channel_info(struct fthd_private *dev_priv)
 		 cmd.sensor_serial_number[6], cmd.sensor_serial_number[7]);
 	dev_priv->sensor_id0 = cmd.sensorid0;
 	dev_priv->sensor_id1 = cmd.sensorid1;
-	dev_priv->sensor_count = cmd.sensor_count;
-	return ret;
+	return 0;
 }
 
 int fthd_isp_cmd_camera_config(struct fthd_private *dev_priv)
@@ -664,39 +671,25 @@ int fthd_isp_cmd_camera_config(struct fthd_private *dev_priv)
 
 int fthd_isp_cmd_channel_camera_config(struct fthd_private *dev_priv)
 {
-	struct isp_cmd_channel_camera_config cmd;
-	int ret, len, i;
-	char prefix[16];
-	pr_debug("sending ch camera config\n");
+	struct isp_cmd_channel_camera_config cmd = { .channel = 0 };
+	unsigned int w, h;
+	int ret, len = sizeof(cmd);
 
-	memset(&cmd, 0, sizeof(cmd));
-	for(i = 0; i < dev_priv->sensor_count; i++) {
-		cmd.channel = i;
+	/* Only channel zero is exposed and used for capture. */
+	ret = fthd_isp_cmd(dev_priv, CISP_CMD_CH_CAMERA_CONFIG_GET,
+			   &cmd, sizeof(cmd), &len);
+	if (ret)
+		return ret;
+	print_hex_dump_bytes("CAMCONF0 ", DUMP_PREFIX_OFFSET, &cmd, sizeof(cmd));
 
-		len = sizeof(cmd);
-		ret = fthd_isp_cmd(dev_priv, CISP_CMD_CH_CAMERA_CONFIG_GET, &cmd, sizeof(cmd), &len);
-		if (ret)
-			break;
-		snprintf(prefix, sizeof(prefix)-1, "CAMCONF%d ", i);
-		print_hex_dump_bytes(prefix, DUMP_PREFIX_OFFSET, &cmd, sizeof(cmd));
-
-		/* The first two u16s of the config payload are the sensor's
-		 * native width and height (e.g. 1280x720 on MacBookPro,
-		 * 848x588 on the 12-inch MacBook). Record sensor 0's size so
-		 * the V4L2 layer can advertise the real resolution instead of
-		 * a hardcoded one. */
-		if (i == 0) {
-			unsigned int w = cmd.data[0] | (cmd.data[1] << 8);
-			unsigned int h = cmd.data[2] | (cmd.data[3] << 8);
-
-			if (w && h) {
-				dev_priv->sensor_width = w;
-				dev_priv->sensor_height = h;
-				pr_debug("sensor native resolution: %ux%u\n", w, h);
-			}
-		}
+	w = cmd.data[0] | (cmd.data[1] << 8);
+	h = cmd.data[2] | (cmd.data[3] << 8);
+	if (w && h) {
+		dev_priv->sensor_width = w;
+		dev_priv->sensor_height = h;
+		pr_debug("sensor native resolution: %ux%u\n", w, h);
 	}
-	return ret;
+	return 0;
 }
 
 int fthd_isp_cmd_channel_camera_config_select(struct fthd_private *dev_priv, int channel, int config)

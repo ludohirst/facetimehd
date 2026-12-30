@@ -131,7 +131,6 @@ struct fthd_private {
 	struct fw_channel *channel_io_t2h;
 
 	/* camera config */
-	int sensor_count;
 	int sensor_id0;
 	int sensor_id1;
 	/* Native sensor resolution, read from the firmware's per-channel camera
