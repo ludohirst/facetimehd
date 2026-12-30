@@ -1,0 +1,817 @@
+diff --git a/fthd_buffer.c b/fthd_buffer.c
+index 983dd182199b3642aad5122c3d48bdb95a8cae0b..39a77518a2d1d9609af5f1e375629bc8191e1181 100644
+--- a/fthd_buffer.c
++++ b/fthd_buffer.c
+@@ -125,6 +125,7 @@ void iommu_free(struct fthd_private *dev_priv, struct iommu_obj *obj)
+ static void iommu_allocator_destroy(struct fthd_private *dev_priv)
+ {
+ 	kfree(dev_priv->iommu);
++	dev_priv->iommu = NULL;
+ }
+ 
+ int fthd_buffer_init(struct fthd_private *dev_priv)
+diff --git a/fthd_debugfs.c b/fthd_debugfs.c
+index 10e44dcf12f77234a53135375c78f62ecafc04ce..86b30bd1e992212c3bc0ff382f8b74216f714757 100644
+--- a/fthd_debugfs.c
++++ b/fthd_debugfs.c
+@@ -10,6 +10,7 @@
+ #include <linux/kernel.h>
+ #include <linux/spinlock.h>
+ #include <linux/debugfs.h>
++#include <linux/pm_runtime.h>
+ #include "fthd_drv.h"
+ #include "fthd_debugfs.h"
+ #include "fthd_isp.h"
+@@ -77,7 +78,13 @@ static ssize_t fthd_store_debug(struct file *file, const char __user *user_buf,
+ 		return -EINVAL;
+ 	cmd.show_errors = 1;
+ 
++	ret = pm_runtime_resume_and_get(&dev_priv->pdev->dev);
++	if (ret < 0)
++		return ret;
++
+ 	ret = fthd_isp_debug_cmd(dev_priv, opcode, &cmd, sizeof(cmd), NULL);
++	pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
++	pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -86,12 +93,24 @@ static ssize_t fthd_store_debug(struct file *file, const char __user *user_buf,
+ 
+ 
+ static int seq_channel_read(struct seq_file *seq, struct fthd_private *dev_priv,
+-			struct fw_channel *chan)
++			    struct fw_channel **slot)
+ {
+-	int i;
++	struct device *dev = &dev_priv->pdev->dev;
++	struct fw_channel *chan;
++	int ret, i;
+ 	char pos;
+ 	u32 entry;
+ 
++	/* Resume can replace all channels. Resolve the slot only afterwards. */
++	ret = pm_runtime_resume_and_get(dev);
++	if (ret < 0)
++		return ret;
++
++	chan = *slot;
++	if (!chan) {
++		ret = -ENODEV;
++		goto out;
++	}
+ 	spin_lock_irq(&chan->lock);
+ 	for( i = 0; i < chan->size; i++) {
+ 		if (chan->ringbuf.idx == i)
+@@ -106,56 +125,59 @@ static int seq_channel_read(struct seq_file *seq, struct fthd_private *dev_priv,
+ 			   FTHD_S2_MEM_READ(entry + FTHD_RINGBUF_RESPONSE_SIZE));
+ 	}
+ 	spin_unlock_irq(&chan->lock);
+-	return 0;
++out:
++	pm_runtime_mark_last_busy(dev);
++	pm_runtime_put_autosuspend(dev);
++	return ret;
+ }
+ 
+ static int seq_channel_terminal_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_terminal);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_terminal);
+ }
+ 
+ static int seq_channel_sharedmalloc_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_shared_malloc);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_shared_malloc);
+ }
+ 
+ static int seq_channel_io_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_io);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_io);
+ }
+ 
+ static int seq_channel_io_t2h_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_io_t2h);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_io_t2h);
+ }
+ 
+ static int seq_channel_buf_h2t_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_buf_h2t);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_buf_h2t);
+ }
+ 
+ static int seq_channel_buf_t2h_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_buf_t2h);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_buf_t2h);
+ }
+ 
+ static int seq_channel_debug_read(struct seq_file *seq, void *data)
+ 
+ {
+ 	struct fthd_private *dev_priv = dev_get_drvdata(seq->private);
+-	return seq_channel_read(seq, dev_priv, dev_priv->channel_debug);
++	return seq_channel_read(seq, dev_priv, &dev_priv->channel_debug);
+ }
+ 
+ static const struct file_operations fops_debug = {
+diff --git a/fthd_drv.c b/fthd_drv.c
+index 44de2ff93cabe68251da436f17f0ca1fcea55158..acc0ea7fe1e866227a2650516d7877bd42ea5ce1 100644
+--- a/fthd_drv.c
++++ b/fthd_drv.c
+@@ -22,6 +22,7 @@
+ #include <linux/sched.h>
+ #include <linux/wait.h>
+ #include <linux/videodev2.h>
++#include <linux/pm_runtime.h>
+ #include "fthd_drv.h"
+ #include "fthd_hw.h"
+ #include "fthd_isp.h"
+@@ -32,12 +33,18 @@
+ 
+ static void fthd_pci_release_mem(struct fthd_private *dev_priv)
+ {
+-	if (dev_priv->s2_io)
++	if (dev_priv->s2_io) {
+ 		iounmap(dev_priv->s2_io);
+-	if (dev_priv->s2_mem)
++		dev_priv->s2_io = NULL;
++	}
++	if (dev_priv->s2_mem) {
+ 		iounmap(dev_priv->s2_mem);
+-	if (dev_priv->isp_io)
++		dev_priv->s2_mem = NULL;
++	}
++	if (dev_priv->isp_io) {
+ 		iounmap(dev_priv->isp_io);
++		dev_priv->isp_io = NULL;
++	}
+ 
+ 	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_IO);
+ 	pci_release_region(dev_priv->pdev, FTHD_PCI_S2_MEM);
+@@ -251,7 +258,7 @@ static void fthd_handle_irq(struct fthd_private *dev_priv, struct fw_channel *ch
+ static void fthd_irq_uninstall(struct fthd_private *dev_priv)
+ {
+ 	free_irq(dev_priv->pdev->irq, dev_priv);
+-	/* The handler can't queue new work anymore, wait for what is left */
++	/* The handler can no longer queue work. */
+ 	cancel_work_sync(&dev_priv->irq_work);
+ }
+ 
+@@ -290,8 +297,8 @@ static void fthd_irq_work(struct work_struct *work)
+ 
+ 	if (loops == 500) {
+ 		dev_err(&dev_priv->pdev->dev, "irq stuck, disabling\n");
+-		/* Only mask it here, the remove path still has to free it */
+-		disable_irq(dev_priv->pdev->irq);
++		/* Only teardown may free the IRQ and wait for this worker. */
++		fthd_irq_disable(dev_priv);
+ 		return;
+ 	}
+ 	pci_write_config_dword(dev_priv->pdev, 0x94, 0x200);
+@@ -347,40 +354,61 @@ static int fthd_pci_set_dma_mask(struct fthd_private *dev_priv,
+ 
+ static void fthd_stop_firmware(struct fthd_private *dev_priv)
+ {
+-		fthd_isp_cmd_stop(dev_priv);
++	fthd_isp_cmd_stop(dev_priv);
+ 	isp_powerdown(dev_priv);
+ }
+ 
++/* Runtime-PM idle delay: power the camera hardware down this many ms after
++ * the last V4L2 handle closes.  Short enough to save power between uses, long
++ * enough not to thrash when an app quickly reopens the device. */
++#define FTHD_AUTOSUSPEND_DELAY_MS 2000
++
++/* Hardware bring-up / tear-down, split out of probe()/remove() so runtime PM
++ * can power the camera down and back up while the /dev/video0 node and
++ * dev_priv stay registered. */
++static int fthd_hw_up(struct fthd_private *dev_priv);
++static void fthd_hw_down(struct fthd_private *dev_priv);
++
++/* A resume attempt before removal or shutdown may have failed. */
++static void fthd_pci_teardown(struct pci_dev *pdev, struct fthd_private *dev_priv)
++{
++	/* Drain debugfs users before dropping their driver data. */
++	fthd_debugfs_exit(dev_priv);
++	pci_set_drvdata(pdev, NULL);
++	fthd_v4l2_unregister(dev_priv);
++	fthd_hw_down(dev_priv);
++	kfree(dev_priv);
++}
++
+ static void fthd_pci_remove(struct pci_dev *pdev)
+ {
+ 	struct fthd_private *dev_priv;
+ 
+ 	dev_priv = pci_get_drvdata(pdev);
+-	/* Already torn down by a failed resume, which disabled the device */
+ 	if (!dev_priv)
+ 		return;
+-	pci_set_drvdata(pdev, NULL);
+ 
+-	fthd_debugfs_exit(dev_priv);
++	/* Balance the reference dropped in probe, even if resume failed. */
++	pm_runtime_get_noresume(&pdev->dev);
++	pm_runtime_dont_use_autosuspend(&pdev->dev);
+ 
+-	fthd_v4l2_unregister(dev_priv);
+-
+-	fthd_stop_firmware(dev_priv);
+-
+-	fthd_irq_disable(dev_priv);
+-	fthd_irq_uninstall(dev_priv);
++	fthd_pci_teardown(pdev, dev_priv);
++}
+ 
+-	isp_uninit(dev_priv);
++static void fthd_pci_shutdown(struct pci_dev *pdev)
++{
++	struct fthd_private *dev_priv;
+ 
+-	fthd_hw_deinit(dev_priv);
++	dev_priv = pci_get_drvdata(pdev);
++	if (!dev_priv)
++		return;
+ 
+-	fthd_buffer_exit(dev_priv);
++	/* get_sync holds a reference even when the resume fails. */
++	if (pm_runtime_get_sync(&pdev->dev) < 0)
++		dev_warn(&pdev->dev, "Could not resume camera for shutdown\n");
++	pm_runtime_dont_use_autosuspend(&pdev->dev);
+ 
+-	pci_disable_msi(pdev);
+-
+-	fthd_pci_release_mem(dev_priv);
+-	kfree(dev_priv);
+-	pci_disable_device(pdev);
++	fthd_pci_teardown(pdev, dev_priv);
+ }
+ 
+ static int fthd_pci_init(struct fthd_private *dev_priv)
+@@ -428,7 +456,6 @@ static int fthd_pci_init(struct fthd_private *dev_priv)
+ #endif
+ 
+ 	pci_set_master(pdev);
+-	pci_set_drvdata(pdev, dev_priv);
+ 	return 0;
+ 
+ fail_irq:
+@@ -471,6 +498,69 @@ static int fthd_firmware_start(struct fthd_private *dev_priv)
+ 
+ }
+ 
++/* Shared by failed bring-up and normal suspend after PCI setup. */
++static void fthd_hw_release(struct fthd_private *dev_priv)
++{
++	struct pci_dev *pdev = dev_priv->pdev;
++
++	if (dev_priv->isp_started)
++		fthd_irq_disable(dev_priv);
++	fthd_irq_uninstall(dev_priv);
++
++	if (dev_priv->isp_started) {
++		isp_uninit(dev_priv);
++		fthd_hw_deinit(dev_priv);
++		dev_priv->isp_started = false;
++	} else {
++		isp_release_resources(dev_priv);
++	}
++	fthd_buffer_exit(dev_priv);
++	pci_disable_msi(pdev);
++	fthd_pci_release_mem(dev_priv);
++	pci_disable_device(pdev);
++}
++
++/* Power up and start the camera hardware: PCI, DMA buffers, ISP and firmware.
++ * Called from probe() and from runtime/system resume. */
++static int fthd_hw_up(struct fthd_private *dev_priv)
++{
++	int ret;
++
++	ret = fthd_pci_init(dev_priv);
++	if (ret)
++		return ret;
++
++	ret = fthd_buffer_init(dev_priv);
++	if (ret)
++		goto fail;
++
++	ret = fthd_hw_init(dev_priv);
++	if (ret)
++		goto fail;
++
++	ret = fthd_firmware_start(dev_priv);
++	if (ret)
++		goto fail;
++
++	dev_priv->hw_active = true;
++	return 0;
++
++fail:
++	fthd_hw_release(dev_priv);
++	return ret;
++}
++
++/* Only a completed bring-up can accept firmware stop commands. */
++static void fthd_hw_down(struct fthd_private *dev_priv)
++{
++	if (!dev_priv->hw_active)
++		return;
++
++	dev_priv->hw_active = false;
++	fthd_stop_firmware(dev_priv);
++	fthd_hw_release(dev_priv);
++}
++
+ static int fthd_pci_probe(struct pci_dev *pdev,
+ 			  const struct pci_device_id *entry)
+ {
+@@ -499,79 +589,79 @@ static int fthd_pci_probe(struct pci_dev *pdev,
+ 	INIT_WORK(&dev_priv->irq_work, fthd_irq_work);
+ 
+ 	dev_priv->pdev = pdev;
++	pci_set_drvdata(pdev, dev_priv);
+ 
+-	ret = fthd_pci_init(dev_priv);
++	ret = fthd_hw_up(dev_priv);
+ 	if (ret)
+ 		goto fail_free;
+ 
+-	ret = fthd_buffer_init(dev_priv);
+-	if (ret)
+-		goto fail_irq;
+-
+-	ret = fthd_hw_init(dev_priv);
+-	if (ret)
+-		goto fail_irq;
+-
+-	ret = fthd_firmware_start(dev_priv);
+-	if (ret)
+-		goto fail_hw;
+-
+ 	ret = fthd_v4l2_register(dev_priv);
+ 	if (ret)
+-		goto fail_firmware;
++		goto fail_hw;
+ 
+ 	ret = fthd_debugfs_init(dev_priv);
+ 	if (ret)
+ 		goto fail_v4l2;
++
++	/* The camera is powered up now.  The PCI core enables runtime PM and
++	 * holds a reference across probe; release it so the device can
++	 * autosuspend (fthd_hw_down) once no V4L2 handle has been open for the
++	 * idle delay.  fthd_v4l2_open() resumes it on demand. */
++	pm_runtime_set_autosuspend_delay(&pdev->dev, FTHD_AUTOSUSPEND_DELAY_MS);
++	pm_runtime_use_autosuspend(&pdev->dev);
++	pm_runtime_mark_last_busy(&pdev->dev);
++	pm_runtime_put_autosuspend(&pdev->dev);
++
+ 	return 0;
++
+ fail_v4l2:
+ 	fthd_v4l2_unregister(dev_priv);
+-fail_firmware:
+-	fthd_stop_firmware(dev_priv);
+ fail_hw:
+-	/* irq_work uses the channels and buffers, stop it before freeing them */
+-	fthd_irq_disable(dev_priv);
+-	fthd_irq_uninstall(dev_priv);
+-	isp_uninit(dev_priv);
+-	fthd_hw_deinit(dev_priv);
+-	goto fail_buffer;
+-fail_irq:
+-	fthd_irq_uninstall(dev_priv);
+-fail_buffer:
+-	fthd_buffer_exit(dev_priv);
+-	pci_disable_msi(pdev);
+-	fthd_pci_release_mem(dev_priv);
+-	pci_disable_device(pdev);
+-	/* A failed resume leaves the driver bound, don't leave a stale pointer */
+-	pci_set_drvdata(pdev, NULL);
++	fthd_hw_down(dev_priv);
+ fail_free:
++	pci_set_drvdata(pdev, NULL);
+ 	kfree(dev_priv);
+ 	return ret;
+ }
+ 
+ #ifdef CONFIG_PM
+-static int fthd_pci_suspend(struct pci_dev *pdev, pm_message_t state)
++static int fthd_runtime_suspend(struct device *dev)
+ {
+-	struct fthd_private *dev_priv = pci_get_drvdata(pdev);
++	struct fthd_private *dev_priv = dev_get_drvdata(dev);
+ 
+-	/* Tearing down the firmware and DMA mappings under an open V4L2 file
+-	 * leaves the file handle pointing at freed driver state.  Refuse the
+-	 * transition instead of risking a use-after-free on resume. */
+-	if (dev_priv && atomic_read(&dev_priv->users)) {
+-		dev_warn(&pdev->dev,
++	if (!dev_priv)
++		return 0;
++
++	/* Never tear the hardware down underneath an open V4L2 file: the handle
++	 * would point at freed state.  Runtime autosuspend only fires at
++	 * users==0, but a system-sleep transition can arrive while an app holds
++	 * the camera, so refuse it here as the old .suspend did. */
++	if (atomic_read(&dev_priv->users)) {
++		dev_warn(dev,
+ 			 "camera is in use; close video applications before suspend\n");
+ 		return -EBUSY;
+ 	}
+ 
+-	fthd_pci_remove(pdev);
++	fthd_hw_down(dev_priv);
+ 
+ 	return 0;
+ }
+ 
+-static int fthd_pci_resume(struct pci_dev *pdev)
++static int fthd_runtime_resume(struct device *dev)
+ {
+-	return fthd_pci_probe(pdev, NULL);
++	struct fthd_private *dev_priv = dev_get_drvdata(dev);
++
++	if (!dev_priv)
++		return 0;
++
++	return fthd_hw_up(dev_priv);
+ }
++
++static const struct dev_pm_ops fthd_pm_ops = {
++	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
++				pm_runtime_force_resume)
++	SET_RUNTIME_PM_OPS(fthd_runtime_suspend, fthd_runtime_resume, NULL)
++};
+ #endif /* CONFIG_PM */
+ 
+ static const struct pci_device_id fthd_pci_id_table[] = {
+@@ -583,11 +673,10 @@ static struct pci_driver fthd_pci_driver = {
+ 	.name = KBUILD_MODNAME,
+ 	.probe = fthd_pci_probe,
+ 	.remove = fthd_pci_remove,
+-	.shutdown = fthd_pci_remove,
++	.shutdown = fthd_pci_shutdown,
+ 	.id_table = fthd_pci_id_table,
+ #ifdef CONFIG_PM
+-	.suspend = fthd_pci_suspend,
+-	.resume = fthd_pci_resume,
++	.driver.pm = &fthd_pm_ops,
+ #endif
+ };
+ 
+diff --git a/fthd_drv.h b/fthd_drv.h
+index b874be8aea379ee40e639f0c8b68dd80d2343a70..75631522ece8e2bb57719b20f7388ad43c49999c 100644
+--- a/fthd_drv.h
++++ b/fthd_drv.h
+@@ -22,6 +22,21 @@
+ #include "fthd_ringbuf.h"
+ #include "fthd_buffer.h"
+ #include "fthd_v4l2.h"
++#include <linux/pm_runtime.h>
++
++#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
++/* pm_runtime_resume_and_get() was added in 5.10 (commit dd8088d5a896).  The
++ * driver supports 4.4+, so provide the documented equivalent for older
++ * kernels: pm_runtime_get_sync() with a put_noidle() on the error path. */
++static inline int pm_runtime_resume_and_get(struct device *dev)
++{
++	int ret = pm_runtime_get_sync(dev);
++
++	if (ret < 0)
++		pm_runtime_put_noidle(dev);
++	return ret;
++}
++#endif
+ 
+ #define FTHD_PCI_S2_IO  0
+ #define FTHD_PCI_S2_MEM 2
+@@ -54,6 +69,8 @@ struct fw_channel {
+ struct fthd_private {
+ 	struct pci_dev *pdev;
+ 	unsigned int dma_mask;
++	bool isp_started;	/* ISP needs a reset even if its handshake fails */
++	bool hw_active;		/* Firmware startup completed */
+ 
+ 	struct v4l2_device v4l2_dev;
+ 	struct video_device *videodev;
+diff --git a/fthd_isp.c b/fthd_isp.c
+index 018cc4a8fa515f918dbd14c8fc97ddae39481602..c6afac54e694112251e5361bb9d3d8d52183a78f 100644
+--- a/fthd_isp.c
++++ b/fthd_isp.c
+@@ -161,8 +161,6 @@ static int isp_load_firmware(struct fthd_private *dev_priv)
+ 		dev_err(&dev_priv->pdev->dev,
+ 			"Misaligned firmware memory object (offset: %lu)\n",
+ 			dev_priv->firmware->offset);
+-		isp_mem_destroy(dev_priv->firmware);
+-		dev_priv->firmware = NULL;
+ 		ret = -EBUSY;
+ 		goto out;
+ 	}
+@@ -204,6 +202,13 @@ static void isp_free_channel_info(struct fthd_private *priv)
+ 	kfree(priv->channels);
+ 	priv->channels = NULL;
+ 	priv->num_channels = 0;
++	priv->channel_terminal = NULL;
++	priv->channel_io = NULL;
++	priv->channel_debug = NULL;
++	priv->channel_buf_h2t = NULL;
++	priv->channel_buf_t2h = NULL;
++	priv->channel_shared_malloc = NULL;
++	priv->channel_io_t2h = NULL;
+ }
+ 
+ static struct fw_channel *isp_get_chan_index(struct fthd_private *priv, const char *name)
+@@ -227,7 +232,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 
+ 	dev_priv->channels = kzalloc(num_channels * sizeof(struct fw_channel *), GFP_KERNEL);
+ 	if (!dev_priv->channels)
+-		goto out;
++		return -ENOMEM;
+ 
+ 	dev_priv->num_channels = num_channels;
+ 
+@@ -236,7 +241,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 
+ 		chan = kzalloc(sizeof(struct fw_channel), GFP_KERNEL);
+ 		if (!chan)
+-			goto out;
++			return -ENOMEM;
+ 
+ 		dev_priv->channels[i] = chan;
+ 
+@@ -245,7 +250,7 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 
+ 		chan->name = kstrdup(info.name, GFP_KERNEL);
+ 		if (!chan->name)
+-			goto out;
++			return -ENOMEM;
+ 
+ 		chan->type = info.type;
+ 		chan->source = info.source;
+@@ -268,12 +273,9 @@ static int isp_fill_channel_info(struct fthd_private *dev_priv, int offset, int
+ 	    || !dev_priv->channel_buf_h2t || !dev_priv->channel_buf_t2h
+ 	    || !dev_priv->channel_io_t2h) {
+ 		dev_err(&dev_priv->pdev->dev, "did not find all of the required channels\n");
+-		goto out;
++		return -EIO;
+ 	}
+ 	return 0;
+-out:
+-	isp_free_channel_info(dev_priv);
+-	return -ENOMEM;
+ }
+ 
+ static int fthd_isp_cmd(struct fthd_private *dev_priv, enum fthd_isp_cmds command, void *buf,
+@@ -456,14 +458,10 @@ static int fthd_isp_cmd_powerdown(struct fthd_private *dev_priv)
+ 	return fthd_isp_cmd(dev_priv, CISP_CMD_POWER_DOWN, NULL, 0, NULL);
+ }
+ 
+-static void isp_free_mem(struct fthd_private *dev_priv)
++static void isp_free_set_file(struct fthd_private *dev_priv)
+ {
+ 	isp_mem_destroy(dev_priv->set_file);
+-	isp_mem_destroy(dev_priv->fw_args);
+-	isp_mem_destroy(dev_priv->heap);
+-	isp_mem_destroy(dev_priv->ipc_queue);
+-	isp_mem_destroy(dev_priv->firmware);
+-	kfree(dev_priv->mem);
++	dev_priv->set_file = NULL;
+ }
+ 
+ int isp_powerdown(struct fthd_private *dev_priv)
+@@ -488,6 +486,23 @@ int isp_powerdown(struct fthd_private *dev_priv)
+ 	return 0;
+ }
+ 
++/* The firmware queue, heap and argument objects belong to one ISP boot. */
++void isp_release_resources(struct fthd_private *dev_priv)
++{
++	isp_free_channel_info(dev_priv);
++	isp_free_set_file(dev_priv);
++	isp_mem_destroy(dev_priv->fw_args);
++	dev_priv->fw_args = NULL;
++	isp_mem_destroy(dev_priv->heap);
++	dev_priv->heap = NULL;
++	isp_mem_destroy(dev_priv->ipc_queue);
++	dev_priv->ipc_queue = NULL;
++	isp_mem_destroy(dev_priv->firmware);
++	dev_priv->firmware = NULL;
++	kfree(dev_priv->mem);
++	dev_priv->mem = NULL;
++}
++
+ int isp_uninit(struct fthd_private *dev_priv)
+ {
+ 	FTHD_ISP_REG_WRITE(0x00000000, 0x40004);
+@@ -514,8 +529,7 @@ int isp_uninit(struct fthd_private *dev_priv)
+ 	FTHD_ISP_REG_WRITE(0, 0xc0024);
+ 
+ 	FTHD_ISP_REG_WRITE(0xffffffff, ISP_IRQ_CLEAR);
+-	isp_free_channel_info(dev_priv);
+-	isp_free_mem(dev_priv);
++	isp_release_resources(dev_priv);
+ 	return 0;
+ }
+ 
+@@ -1379,11 +1393,11 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 	ret = isp_mem_init(dev_priv);
+ 	if (ret)
+-		goto fail_mem;
++		return ret;
+ 
+ 	ret = isp_load_firmware(dev_priv);
+ 	if (ret)
+-		goto fail_mem;
++		return ret;
+ 
+ 	pci_set_power_state(dev_priv->pdev, PCI_D0);
+ 	mdelay(10);
+@@ -1411,6 +1425,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 	FTHD_ISP_REG_WRITE(0x80000000, ISP_REG_40008);
+ 	FTHD_ISP_REG_WRITE(0x1, ISP_REG_40004);
++	dev_priv->isp_started = true;
+ 
+ 	for (retries = 0; retries < 1000; retries++) {
+ 		reg = FTHD_ISP_REG_READ(ISP_IRQ_STATUS);
+@@ -1421,8 +1436,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 	if (retries >= 1000) {
+ 		dev_info(&dev_priv->pdev->dev, "Init failed! No wake signal\n");
+-		ret = -EIO;
+-		goto fail;
++		return -EIO;
+ 	}
+ 
+ 	dev_info(&dev_priv->pdev->dev, "ISP woke up after %dms\n",
+@@ -1440,15 +1454,12 @@ int isp_init(struct fthd_private *dev_priv)
+ 	if (num_channels > 32) {
+ 		dev_info(&dev_priv->pdev->dev, "Too many IPC channels: %u\n",
+ 			 num_channels);
+-		ret = -EIO;
+-		goto fail;
++		return -EIO;
+ 	}
+ 
+ 	dev_priv->ipc_queue = isp_mem_create(dev_priv, FTHD_MEM_FW_QUEUE, queue_size);
+-	if (!dev_priv->ipc_queue) {
+-		ret = -ENOMEM;
+-		goto fail;
+-	}
++	if (!dev_priv->ipc_queue)
++		return -ENOMEM;
+ 
+ 	/* Firmware heap max size is 4mb */
+ 	heap_size = FTHD_ISP_REG_READ(ISP_FW_HEAP_SIZE);
+@@ -1469,18 +1480,15 @@ int isp_init(struct fthd_private *dev_priv)
+ 			dev_info(&dev_priv->pdev->dev,
+ 				 "Firmware heap request size too big (%ukb)\n",
+ 				 heap_size / 1024);
+-			ret = -ENOMEM;
+-			goto fail;
++			return -ENOMEM;
+ 		}
+ 
+ 		dev_info(&dev_priv->pdev->dev, "Firmware requested heap size: %ukb\n",
+ 			 heap_size / 1024);
+ 
+ 		dev_priv->heap = isp_mem_create(dev_priv, FTHD_MEM_HEAP, heap_size);
+-		if (!dev_priv->heap) {
+-			ret = -ENOMEM;
+-			goto fail;
+-		}
++		if (!dev_priv->heap)
++			return -ENOMEM;
+ 
+ 		FTHD_ISP_REG_WRITE(0, ISP_FW_CHAN_CTRL);
+ 
+@@ -1497,10 +1505,8 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 		/* Set FW args */
+ 		dev_priv->fw_args = isp_mem_create(dev_priv, FTHD_MEM_FW_ARGS, sizeof(struct isp_fw_args));
+-		if (!dev_priv->fw_args) {
+-			ret = -ENOMEM;
+-			goto fail;
+-		}
++		if (!dev_priv->fw_args)
++			return -ENOMEM;
+ 
+ 		fw_args_data.__unknown = 2;
+ 		fw_args_data.fw_arg = 0;
+@@ -1521,8 +1527,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 		if (retries >= 1000) {
+ 			dev_info(&dev_priv->pdev->dev, "Init failed! No second int\n");
+-			ret = -EIO;
+-			goto fail;
++			return -EIO;
+ 		}
+ 
+ 		dev_info(&dev_priv->pdev->dev, "ISP second int after %dms\n",
+@@ -1532,7 +1537,7 @@ int isp_init(struct fthd_private *dev_priv)
+ 		dev_info(&dev_priv->pdev->dev, "Channel description table at %08x\n", offset);
+ 		ret = isp_fill_channel_info(dev_priv, offset, num_channels);
+ 		if (ret)
+-			goto fail;
++			return ret;
+ 
+ 		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_terminal);
+ 		fthd_channel_ringbuf_init(dev_priv, dev_priv->channel_io);
+@@ -1553,19 +1558,10 @@ int isp_init(struct fthd_private *dev_priv)
+ 
+ 		if (retries >= 1000) {
+ 			dev_info(&dev_priv->pdev->dev, "Init failed! No magic value\n");
+-			ret = -EIO;
+-			goto fail;
++			return -EIO;
+ 		}
+ 		dev_info(&dev_priv->pdev->dev, "magic value: %08x after %d ms\n", reg, (retries - 1) * 10);
+ 	}
+ 
+ 	return 0;
+-
+-fail:
+-	isp_uninit(dev_priv);
+-	return ret;
+-fail_mem:
+-	/* The ISP hasn't been started yet, there is nothing to shut down */
+-	isp_free_mem(dev_priv);
+-	return ret;
+ }
+diff --git a/fthd_isp.h b/fthd_isp.h
+index 7ae74b7c6fa0a3f567b5b035905186a15627af4d..5be125f1c2ea1d08697bfc7a7b93ecc1f708c272 100644
+--- a/fthd_isp.h
++++ b/fthd_isp.h
+@@ -709,6 +709,7 @@ struct fthd_isp_debug_cmd {
+ #define to_isp_mem_obj(x) container_of((x), struct isp_mem_obj, base)
+ 
+ extern int isp_init(struct fthd_private *dev_priv);
++extern void isp_release_resources(struct fthd_private *dev_priv);
+ extern int isp_uninit(struct fthd_private *dev_priv);
+ 
+ extern int isp_mem_init(struct fthd_private *dev_priv);
+diff --git a/fthd_v4l2.c b/fthd_v4l2.c
+index df016ec2279e6bbd43d4ef14d1d9af937b0ca3ad..6c09250f73b5579a4107f821d2d8b410b11fb997 100644
+--- a/fthd_v4l2.c
++++ b/fthd_v4l2.c
+@@ -21,6 +21,7 @@
+ #include <media/v4l2-ctrls.h>
+ #include <media/v4l2-event.h>
+ #include <media/videobuf2-dma-sg.h>
++#include <linux/pm_runtime.h>
+ #include "fthd_drv.h"
+ #include "fthd_hw.h"
+ #include "fthd_isp.h"
+@@ -408,9 +409,19 @@ static int fthd_v4l2_open(struct file *filp)
+ 	struct fthd_private *dev_priv = video_drvdata(filp);
+ 	int ret;
+ 
++	/* Resume the camera (runtime_resume -> fthd_hw_up) and hold a runtime-PM
++	 * reference for as long as this handle stays open. */
++	ret = pm_runtime_resume_and_get(&dev_priv->pdev->dev);
++	if (ret < 0)
++		return ret;
++
+ 	ret = v4l2_fh_open(filp);
+-	if (!ret)
++	if (!ret) {
+ 		atomic_inc(&dev_priv->users);
++	} else {
++		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
++		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
++	}
+ 
+ 	return ret;
+ }
+@@ -423,6 +434,11 @@ static int fthd_v4l2_release(struct file *filp)
+ 	ret = vb2_fop_release(filp);
+ 	atomic_dec(&dev_priv->users);
+ 
++	/* Release the PM reference; the camera autosuspends once the last
++	 * handle is gone and the idle delay elapses. */
++	pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
++	pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
++
+ 	return ret;
+ }
+ 

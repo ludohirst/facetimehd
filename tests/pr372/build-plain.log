@@ -1,0 +1,225 @@
+Testing tree 45ace0545d0e20bdf6fe1987da1b0d952c5a7c05
+Building facetimehd for 5.4.0-26-generic
+make: Entering directory '/tmp/tmp.OEu3A2UmXS/build.NTb576Jw'
+make -C /usr/src/linux-headers-5.4.0-26-generic M=/tmp/tmp.OEu3A2UmXS/build.NTb576Jw modules
+make[1]: Entering directory '/usr/src/linux-headers-5.4.0-26-generic'
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_ddr.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_hw.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_drv.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_ringbuf.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_isp.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_v4l2.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_buffer.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/fthd_debugfs.o
+  LD [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/facetimehd.o
+  Building modules, stage 2.
+  MODPOST 1 modules
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/facetimehd.mod.o
+  LD [M]  /tmp/tmp.OEu3A2UmXS/build.NTb576Jw/facetimehd.ko
+make[1]: Leaving directory '/usr/src/linux-headers-5.4.0-26-generic'
+make: Leaving directory '/tmp/tmp.OEu3A2UmXS/build.NTb576Jw'
+pci:v000014E4d00001570sv*sd*bc*sc*i*
+facetimehd/firmware.bin
+Verified facetimehd.ko for 5.4.0-26-generic
+Building facetimehd for 5.4.0-216-generic
+make: Entering directory '/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ'
+make -C /usr/src/linux-headers-5.4.0-216-generic M=/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ modules
+make[1]: Entering directory '/usr/src/linux-headers-5.4.0-216-generic'
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ddr.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_hw.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ringbuf.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_isp.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_v4l2.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_buffer.o
+  CC [M]  /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_debugfs.o
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ringbuf.c:15:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:25,
+                 from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ringbuf.c:15:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ringbuf.o] Error 1
+make[2]: *** Waiting for unfinished jobs....
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_debugfs.c:14:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_debugfs.c:13:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ddr.c:27:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:25,
+                 from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ddr.c:27:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_buffer.c:14:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:25,
+                 from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_buffer.c:14:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_debugfs.o] Error 1
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_isp.c:15:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:25,
+                 from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_isp.c:15:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_ddr.o] Error 1
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_buffer.o] Error 1
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_v4l2.c:25:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_v4l2.c:24:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.c:26:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.c:25:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_hw.c:11:
+/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:31:19: error: redefinition of 'pm_runtime_resume_and_get'
+   31 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.h:25,
+                 from /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_hw.c:11:
+./include/linux/pm_runtime.h:249:19: note: previous definition of 'pm_runtime_resume_and_get' was here
+  249 | static inline int pm_runtime_resume_and_get(struct device *dev)
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_isp.o] Error 1
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_v4l2.o] Error 1
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_hw.o] Error 1
+make[2]: *** [scripts/Makefile.build:270: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ/fthd_drv.o] Error 1
+make[1]: *** [Makefile:1783: /tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ] Error 2
+make[1]: Leaving directory '/usr/src/linux-headers-5.4.0-216-generic'
+make: *** [Makefile:12: all] Error 2
+make: Leaving directory '/tmp/tmp.OEu3A2UmXS/build.xDlsAuHQ'
+5.4.0-216 build failed on duplicate pm_runtime_resume_and_get
+Testing tree 45ace0545d0e20bdf6fe1987da1b0d952c5a7c05
+Building facetimehd for 6.8.0-31-generic
+make: Entering directory '/tmp/tmp.T0CEmFW91D/build.CXprAH1E'
+make -C /usr/src/linux-headers-6.8.0-31-generic M=/tmp/tmp.T0CEmFW91D/build.CXprAH1E modules
+make[1]: Entering directory '/usr/src/linux-headers-6.8.0-31-generic'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.2.0-23ubuntu4) 13.2.0
+  You are using:           gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_ddr.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_hw.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_drv.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_ringbuf.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_isp.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_v4l2.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_buffer.o
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/fthd_debugfs.o
+  LD [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/facetimehd.o
+  MODPOST /tmp/tmp.T0CEmFW91D/build.CXprAH1E/Module.symvers
+  CC [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/facetimehd.mod.o
+  LD [M]  /tmp/tmp.T0CEmFW91D/build.CXprAH1E/facetimehd.ko
+  BTF [M] /tmp/tmp.T0CEmFW91D/build.CXprAH1E/facetimehd.ko
+Skipping BTF generation for /tmp/tmp.T0CEmFW91D/build.CXprAH1E/facetimehd.ko due to unavailability of vmlinux
+make[1]: Leaving directory '/usr/src/linux-headers-6.8.0-31-generic'
+make: Leaving directory '/tmp/tmp.T0CEmFW91D/build.CXprAH1E'
+pci:v000014E4d00001570sv*sd*bc*sc*i*
+facetimehd/firmware.bin
+Verified facetimehd.ko for 6.8.0-31-generic
+Testing tree 45ace0545d0e20bdf6fe1987da1b0d952c5a7c05
+Building facetimehd for 6.12.122+deb13-amd64
+make: Entering directory '/tmp/tmp.7R7usVXe0f/build.k3zel0cJ'
+make -C /usr/src/linux-headers-6.12.122+deb13-amd64 M=/tmp/tmp.7R7usVXe0f/build.k3zel0cJ modules
+make[1]: Entering directory '/usr/src/linux-headers-6.12.122+deb13-amd64'
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_ddr.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_hw.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_drv.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_ringbuf.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_isp.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_v4l2.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_buffer.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/fthd_debugfs.o
+  LD [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/facetimehd.o
+  MODPOST /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/Module.symvers
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/facetimehd.mod.o
+  CC [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/.module-common.o
+  LD [M]  /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/facetimehd.ko
+  BTF [M] /tmp/tmp.7R7usVXe0f/build.k3zel0cJ/facetimehd.ko
+make[1]: Leaving directory '/usr/src/linux-headers-6.12.122+deb13-amd64'
+make: Leaving directory '/tmp/tmp.7R7usVXe0f/build.k3zel0cJ'
+pci:v000014E4d00001570sv*sd*bc*sc*i*
+facetimehd/firmware.bin
+Verified facetimehd.ko for 6.12.122+deb13-amd64
+Testing tree 45ace0545d0e20bdf6fe1987da1b0d952c5a7c05
+Building facetimehd for 7.2.11-300.fc45.x86_64
+make: Entering directory '/tmp/tmp.Mm4O6VRy1Y/build.ovvZrzHp'
+make -C /usr/src/kernels/7.2.11-300.fc45.x86_64 M=/tmp/tmp.Mm4O6VRy1Y/build.ovvZrzHp modules
+make[1]: Entering directory '/usr/src/kernels/7.2.11-300.fc45.x86_64'
+make[2]: Entering directory '/tmp/tmp.Mm4O6VRy1Y/build.ovvZrzHp'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: gcc (GCC) 16.2.1 20260819 (Red Hat 16.2.1-2)
+  You are using:           gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+  CC [M]  fthd_ddr.o
+  CC [M]  fthd_hw.o
+  CC [M]  fthd_drv.o
+  CC [M]  fthd_ringbuf.o
+  CC [M]  fthd_isp.o
+  CC [M]  fthd_v4l2.o
+  CC [M]  fthd_buffer.o
+  CC [M]  fthd_debugfs.o
+  LD [M]  facetimehd.o
+  MODPOST Module.symvers
+  CC [M]  facetimehd.mod.o
+  CC [M]  .module-common.o
+  LD [M]  facetimehd.ko
+  BTF [M] facetimehd.ko
+Skipping BTF generation for facetimehd.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/tmp/tmp.Mm4O6VRy1Y/build.ovvZrzHp'
+make[1]: Leaving directory '/usr/src/kernels/7.2.11-300.fc45.x86_64'
+make: Leaving directory '/tmp/tmp.Mm4O6VRy1Y/build.ovvZrzHp'
+pci:v000014E4d00001570sv*sd*bc*sc*i*
+facetimehd/firmware.bin
+Verified facetimehd.ko for 7.2.11-300.fc45.x86_64
+Building facetimehd for 7.3.11-300.fc45.x86_64
+make: Entering directory '/tmp/tmp.Mm4O6VRy1Y/build.vHEM2H6q'
+make -C /usr/src/kernels/7.3.11-300.fc45.x86_64 M=/tmp/tmp.Mm4O6VRy1Y/build.vHEM2H6q modules
+make[1]: Entering directory '/usr/src/kernels/7.3.11-300.fc45.x86_64'
+make[2]: Entering directory '/tmp/tmp.Mm4O6VRy1Y/build.vHEM2H6q'
+  CC [M]  fthd_ddr.o
+  CC [M]  fthd_hw.o
+  CC [M]  fthd_drv.o
+  CC [M]  fthd_ringbuf.o
+  CC [M]  fthd_isp.o
+  CC [M]  fthd_v4l2.o
+  CC [M]  fthd_buffer.o
+  CC [M]  fthd_debugfs.o
+  LD [M]  facetimehd.o
+  MODPOST Module.symvers
+  CC [M]  facetimehd.mod.o
+  CC [M]  .module-common.o
+  LD [M]  facetimehd.ko
+  BTF [M] facetimehd.ko
+Skipping BTF generation for facetimehd.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/tmp/tmp.Mm4O6VRy1Y/build.vHEM2H6q'
+make[1]: Leaving directory '/usr/src/kernels/7.3.11-300.fc45.x86_64'
+make: Leaving directory '/tmp/tmp.Mm4O6VRy1Y/build.vHEM2H6q'
+pci:v000014E4d00001570sv*sd*bc*sc*i*
+facetimehd/firmware.bin
+Verified facetimehd.ko for 7.3.11-300.fc45.x86_64
