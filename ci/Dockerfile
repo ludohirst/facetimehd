@@ -14,6 +14,14 @@ COPY Makefile *.c *.h ci/build.sh /src/
 USER 65534:65534
 RUN cd /src && ./build.sh /usr/src/linux-headers-6.8.0-31-generic
 
+FROM docker.io/library/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS debian13
+RUN apt-get -o Acquire::Retries=3 update && \
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        build-essential kmod libelf-dev linux-headers-amd64
+COPY Makefile *.c *.h ci/build.sh /src/
+USER 65534:65534
+RUN cd /src && ./build.sh /usr/src/linux-headers-6.12.*-amd64
+
 FROM registry.fedoraproject.org/fedora:45@sha256:6c31b01881a9df4df772618565cce0d229b7093a120b4d16d6ad809d29a13553 AS fedora-headers
 RUN set -eu; \
     for version in 7.2.11 7.3.11; do \
