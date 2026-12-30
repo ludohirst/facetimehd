@@ -474,24 +474,19 @@ static void isp_free_set_file(struct fthd_private *dev_priv)
 
 int isp_powerdown(struct fthd_private *dev_priv)
 {
-	int retries;
-	u32 reg;
+	int retries, ret;
 
 	FTHD_ISP_REG_WRITE(0xf7fbdff9, 0xc3000);
-	fthd_isp_cmd_powerdown(dev_priv);
+	ret = fthd_isp_cmd_powerdown(dev_priv);
+	if (ret)
+		return ret;
 
 	for (retries = 0; retries < 100; retries++) {
-		reg = FTHD_ISP_REG_READ(0xc3000);
-		if (reg == 0x8042006)
-			break;
-		mdelay(10);
+		if (FTHD_ISP_REG_READ(0xc3000) == 0x8042006)
+			return 0;
+		usleep_range(10000, 11000);
 	}
-
-	if (retries >= 100) {
-		dev_info(&dev_priv->pdev->dev, "deinit failed!\n");
-		return -EIO;
-	}
-	return 0;
+	return -ETIMEDOUT;
 }
 
 static void isp_free_allocs(struct list_head *head)
@@ -548,6 +543,8 @@ int isp_uninit(struct fthd_private *dev_priv)
 	FTHD_ISP_REG_WRITE(0, 0xc0024);
 
 	FTHD_ISP_REG_WRITE(0xffffffff, ISP_IRQ_CLEAR);
+	/* Flush the reset before releasing any memory owned by firmware. */
+	FTHD_ISP_REG_READ(ISP_IRQ_ENABLE);
 	isp_release_resources(dev_priv);
 	return 0;
 }

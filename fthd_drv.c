@@ -340,8 +340,23 @@ static int fthd_pci_set_dma_mask(struct fthd_private *dev_priv,
 
 static void fthd_stop_firmware(struct fthd_private *dev_priv)
 {
-	fthd_isp_cmd_stop(dev_priv);
-	isp_powerdown(dev_priv);
+	int ret;
+
+	/* A failed transport cannot complete another command. */
+	if (!READ_ONCE(dev_priv->irq_enabled))
+		return;
+
+	ret = fthd_isp_cmd_stop(dev_priv);
+	if (ret) {
+		dev_warn(&dev_priv->pdev->dev,
+			 "Firmware stop failed (%d), forcing ISP reset\n", ret);
+		return;
+	}
+
+	ret = isp_powerdown(dev_priv);
+	if (ret)
+		dev_warn(&dev_priv->pdev->dev,
+			 "Firmware power down failed (%d), forcing ISP reset\n", ret);
 }
 
 /* Runtime-PM idle delay: power the camera hardware down this many ms after
@@ -493,6 +508,8 @@ static void fthd_hw_release(struct fthd_private *dev_priv)
 		fthd_irq_disable(dev_priv);
 	fthd_irq_uninstall(dev_priv);
 
+	/* Quiesce DMA and reset the ISP even when firmware did not respond. */
+	pci_clear_master(pdev);
 	if (dev_priv->isp_started) {
 		isp_uninit(dev_priv);
 		fthd_hw_deinit(dev_priv);
