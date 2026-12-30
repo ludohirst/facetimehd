@@ -48,6 +48,9 @@ struct isp_mem_obj *isp_mem_create(struct fthd_private *dev_priv,
 	struct resource *root = dev_priv->mem;
 	int ret;
 
+	if (!size || size > dev_priv->s2_mem_len)
+		return NULL;
+
 	obj = kzalloc(sizeof(struct isp_mem_obj), GFP_KERNEL);
 	if (!obj)
 		return NULL;
@@ -645,8 +648,10 @@ int fthd_isp_cmd_set_loadfile(struct fthd_private *dev_priv)
 		return 0;
 	}
 
-	/* Firmware memory is preallocated at init time */
-	BUG_ON(dev_priv->set_file);
+	if (dev_priv->set_file) {
+		release_firmware(fw);
+		return -EBUSY;
+	}
 
 	file = isp_mem_create(dev_priv, FTHD_MEM_SET_FILE, fw->size);
 	if (!file) {
