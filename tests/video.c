@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-#include "mock.h"
+#include "handles.h"
 #include "abort.inc"
 
 enum fault { OK, BUSY, TIMEOUT, IRQ_LOST, CHANNEL_FAIL, CONTROL_FAIL, CONTROL_REJECT };
 enum delivery { LATE, EARLY, REVERSE };
 
 static struct fthd_private cam;
+static struct file handle = { .priv = &cam };
 static struct vb2_queue *const q = &cam.vb2_queue;
 static struct pci_dev pci;
 static struct vb2_v4l2_buffer video[FTHD_BUFFERS];
@@ -123,6 +124,28 @@ int fthd_channel_wait_ready(struct fthd_private *dev, struct fw_channel *chan,
 	return 0;
 }
 
+int pm_runtime_resume_and_get(struct device *dev)
+{
+	assert(dev == &pci.dev && cam.vb2_queue_lock.held);
+	dev->pmrefs++;
+	return 0;
+}
+
+static void fthd_hw_down(struct fthd_private *dev)
+{
+	assert(dev == &cam && !dev->users && !dev->irq_enabled && !pci.master);
+	dev->hw_active = false;
+}
+
+static int fthd_hw_up(struct fthd_private *dev)
+{
+	assert(dev == &cam && !dev->users && !dev->hw_active && pci.dev.pmrefs == 1);
+	dev->hw_active = true;
+	dev->irq_enabled = true;
+	pci.master = true;
+	return 0;
+}
+
 #define wait_event_timeout(wq, condition, timeout) ((condition) ? 1 : 0)
 #include "video.inc"
 
@@ -136,19 +159,14 @@ static void queue(int i)
 	fthd_buffer_queue(vb);
 }
 
-static void setup(int n)
+static void open_camera(void)
 {
-	count = n;
-	memset(&cam, 0, sizeof(cam));
+	assert(!fthd_v4l2_open(&handle));
+	assert(handle.open && cam.users == 1 && pci.dev.pmrefs == 1);
+	assert(cam.hw_active && cam.irq_enabled && pci.master);
+	mutex_lock(&cam.vb2_queue_lock);
 	memset(video, 0, sizeof(video));
-	memset(tags, 0, sizeof(tags));
-	cam.pdev = &pci;
-	cam.channel_buf_h2t = &channel;
-	cam.users = 1;
-	q->drv_priv = &cam;
-	cam.vb2_queue_lock.held = 1;
-	INIT_LIST_HEAD(&cam.pending_frames);
-	for (int i = 0; i < n; i++) {
+	for (int i = 0; i < count; i++) {
 		video[i].vb2_buf.vb2_queue = q;
 		video[i].vb2_buf.index = i;
 		mem[i].offset = i;
@@ -158,16 +176,39 @@ static void setup(int n)
 	}
 }
 
+static void close_camera(void)
+{
+	assert(!q->owned_by_drv_count && !cam.stream_live);
+	mutex_unlock(&cam.vb2_queue_lock);
+	assert(!fthd_v4l2_release(&handle));
+	assert(!handle.open && !cam.users && !pci.dev.pmrefs);
+	memset(cam.h2t_bufs, 0, sizeof(cam.h2t_bufs));
+}
+
+static void setup(int n)
+{
+	count = n;
+	memset(&cam, 0, sizeof(cam));
+	memset(&pci, 0, sizeof(pci));
+	memset(tags, 0, sizeof(tags));
+	cam.pdev = &pci;
+	cam.v4l2_dev.dev = &pci.dev;
+	cam.channel_buf_h2t = &channel;
+	q->drv_priv = &cam;
+	INIT_LIST_HEAD(&cam.pending_frames);
+	open_camera();
+}
+
 static void start(enum delivery when, enum fault injected, int index)
 {
+	bool offline = !cam.irq_enabled;
 	int ret;
 
 	delivery = when;
 	fault = injected;
 	fail_at = index;
 	sends = done = errors = requeued = 0;
-	cam.irq_enabled = true;
-	pci.master = true;
+	assert(handle.open && cam.users == 1 && pci.dev.pmrefs == 1);
 	assert(!q->error && !q->start_streaming_called && !cam.stream_live);
 	for (int i = 0; i < count; i++)
 		queue(i);
@@ -176,11 +217,13 @@ static void start(enum delivery when, enum fault injected, int index)
 
 	assert(!cam.buffer_lock.held && list_empty(&cam.pending_frames));
 	assert(!q->error);
-	if (injected == OK || injected == CONTROL_REJECT) {
+	if (!offline && (injected == OK || injected == CONTROL_REJECT)) {
 		assert(!ret && cam.stream_live && cam.irq_enabled && pci.master);
 		assert(sends == count && !errors && !requeued);
 		q->streaming = true;
 	} else {
+		if (offline)
+			assert(ret == -EIO && !sends);
 		assert(ret < 0 && !cam.stream_live && !cam.irq_enabled && !pci.master);
 		assert(requeued == count && !done && !errors && !q->owned_by_drv_count);
 		q->start_streaming_called = false;
@@ -206,7 +249,22 @@ static void stop(void)
 	check_drained();
 }
 
-/* Simulate PM recovery without discarding the queue, pending list or tags. */
+static void recover(void)
+{
+	struct file other = { .priv = &cam };
+
+	check_drained();
+	assert(!cam.irq_enabled && !pci.master);
+	start(LATE, OK, -1);
+	check_drained();
+	mutex_unlock(&cam.vb2_queue_lock);
+	assert(fthd_v4l2_open(&other) == -EIO);
+	assert(!other.open && cam.users == 1 && pci.dev.pmrefs == 1);
+	mutex_lock(&cam.vb2_queue_lock);
+	close_camera();
+	open_camera();
+}
+
 static void restart(void)
 {
 	u64 old[FTHD_BUFFERS];
@@ -301,6 +359,7 @@ static void stream(int n, enum delivery when, enum ending ending)
 		stop();
 		break;
 	}
+	close_camera();
 }
 
 int main(void)
@@ -317,8 +376,9 @@ int main(void)
 				for (int f = BUSY; f <= IRQ_LOST; f++) {
 					setup(n);
 					start(p, f, i);
-					check_drained();
+					recover();
 					restart();
+					close_camera();
 					failures++;
 				}
 			}
@@ -326,16 +386,19 @@ int main(void)
 		for (int f = CHANNEL_FAIL; f <= CONTROL_FAIL; f++) {
 			setup(n);
 			start(LATE, f, -1);
-			check_drained();
+			recover();
 			restart();
+			close_camera();
 			failures++;
 		}
+		setup(n);
 		for (int i = 0; i < 100; i++) {
 			restart();
 			repeats++;
 		}
+		close_camera();
 	}
-	printf("PASS video: %d streams, %d failed starts with retry, %d repeated starts\n",
-	       streams, failures, repeats);
+	printf("PASS video: %d streams, %d repeated starts\n", streams, repeats);
+	printf("PASS %d failed starts, retry rejected and capture after reopen\n", failures);
 	return 0;
 }

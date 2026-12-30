@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-#include "mock.h"
+#include "handles.h"
 
 #define V4L2_PIX_FMT_YUYV 1
 #define V4L2_PIX_FMT_YVYU 2
@@ -21,7 +21,6 @@
 #define pr_debug(...) do { if (0) printf(__VA_ARGS__); } while (0)
 #define dev_info(dev, ...) ((void)0)
 #define print_hex_dump_bytes(...) ((void)0)
-#define vb2_queue_release(q) ((q)->error = false)
 #define pci_write_config_dword(...) ((void)0)
 #define fthd_irq_uninstall(d) assert(!(d)->irq_enabled)
 #define fthd_hw_deinit(d) assert(!live)
@@ -46,35 +45,9 @@ static int target;
 static u32 sensor_count, last_doorbell, last_addr, power_reg, irq_status;
 static bool signal_pending, stuck_irq, no_calibration, allocation_failure;
 
-/* Open files survive removal, but the queue is released at disconnect. */
-struct file { struct fthd_private *priv; bool open; };
-#define video_drvdata(file) ((file)->priv)
-#define mutex_lock_interruptible(m) ({ mutex_lock(m); 0; })
-#define atomic_inc(n) (++*(n))
-#define atomic_dec(n) (--*(n))
 #define atomic_xchg(n, value) ({ int old = *(n); *(n) = (value); old; })
 #define video_unregister_device(dev) assert(camera.vb2_queue_lock.held)
 #define v4l2_device_unregister(vdev) ((vdev)->dev = NULL)
-
-static int v4l2_fh_open(struct file *file)
-{
-	assert(!file->open && file->priv->vb2_queue_lock.held);
-	file->open = true;
-	return 0;
-}
-
-static int v4l2_fh_release(struct file *file)
-{
-	assert(file->open && file->priv->vb2_queue_lock.held);
-	file->open = false;
-	return 0;
-}
-
-static int _vb2_fop_release(struct file *file, struct mutex *lock)
-{
-	assert(!lock && file->priv->v4l2_dev.dev);
-	return v4l2_fh_release(file);
-}
 
 /* Runtime resume errors stick on the older cores. get_sync also takes a
  * reference on failure, which the driver's compatibility helper must drop.
@@ -87,8 +60,6 @@ static const struct dev_pm_ops fthd_pm_ops;
 #define SET_SYSTEM_SLEEP_PM_OPS(s, r)
 #define SET_RUNTIME_PM_OPS(s, r, i) .runtime_suspend = s, .runtime_resume = r
 #define dev_get_drvdata(d) ((d)->drvdata)
-#define pm_runtime_mark_last_busy(d) ((void)0)
-#define pm_runtime_put_autosuspend pm_runtime_put_noidle
 
 int pm_runtime_resume_and_get(struct device *dev)
 {

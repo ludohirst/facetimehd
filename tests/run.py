@@ -49,6 +49,8 @@ def prepare(work):
         section(video, "fthd_find_buffer")
         + section(video, "fthd_complete_buffer", "fthd_buffer_queue")
         + section(video, "fthd_buffer_return_handler", "fthd_stop_streaming")
+        + section(drv, "fthd_camera_get")
+        + section(video, "fthd_v4l2_open", "fthd_v4l2_release")
     )
     # Include the actual callback registration so an eager resume regression
     # runs through the simulated PM core.
