@@ -77,7 +77,10 @@ struct fthd_private {
 
 	struct v4l2_device v4l2_dev;
 	struct video_device *videodev;
-	struct mutex ioctl_lock;
+	/* Protect buffer state and completion shared with the IRQ worker. */
+	struct mutex buffer_lock;
+	u64 buffer_tag;
+	bool stream_live;
 	atomic_t users;
 	/* lock for synchronizing with irq/workqueue */
 	spinlock_t io_lock;
