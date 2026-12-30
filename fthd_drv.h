@@ -11,6 +11,7 @@
 #define _FTHD_DRV_H
 
 #include <linux/pci.h>
+#include <linux/pm_runtime.h>
 #include <linux/spinlock.h>
 #include <linux/wait.h>
 #include <linux/mutex.h>
@@ -22,21 +23,22 @@
 #include "fthd_ringbuf.h"
 #include "fthd_buffer.h"
 #include "fthd_v4l2.h"
-#include <linux/pm_runtime.h>
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
-/* pm_runtime_resume_and_get() was added in 5.10 (commit dd8088d5a896).  The
- * driver supports 4.4+, so provide the documented equivalent for older
- * kernels: pm_runtime_get_sync() with a put_noidle() on the error path. */
-static inline int pm_runtime_resume_and_get(struct device *dev)
+/* Some pre-5.10 kernels already backport pm_runtime_resume_and_get(). */
+static inline int fthd_pm_resume_and_get(struct device *dev)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+	return pm_runtime_resume_and_get(dev);
+#else
 	int ret = pm_runtime_get_sync(dev);
 
-	if (ret < 0)
+	if (ret < 0) {
 		pm_runtime_put_noidle(dev);
-	return ret;
-}
+		return ret;
+	}
+	return 0;
 #endif
+}
 
 #define FTHD_PCI_S2_IO  0
 #define FTHD_PCI_S2_MEM 2
