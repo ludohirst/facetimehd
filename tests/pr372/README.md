@@ -4,6 +4,12 @@ The [merge commit](https://github.com/ludohirst/facetimehd/commit/2ee92ba7557edb
 
 The merge alone has tree ID `45ace0545d0e20bdf6fe1987da1b0d952c5a7c05`. This is the version tested on the [MacBook10,1](hardware.md). The next commit adds only the material in this directory.
 
+## Follow-up on [`runtime-pm-on-378` at `7563f95`](https://github.com/jonathanmaxberman/facetimehd/commit/7563f956e8d0dc36ec40adf47060357b27ee7e13)
+
+Jonathan added the driver-local PM wrapper on top of `2ee92ba`. The [MacBook10,1 test](7563f95/hardware.md) passed build and capture, including three runtime wakes. The notes cover a separate log message during restoration. [All six kernel builds](7563f95/build.log) passed, including Ubuntu 5.4.0-216. The [userspace results](7563f95/results.txt) cover the wrapper and simulated resume failures.
+
+The driver files on this branch still contain the original merge. The instructions below reproduce that merge.
+
 ## Review the changes
 
 Choose the starting point you have. Each diff leads to the same tree. Apply just one if you want to reproduce it locally. The `pr372-tests` branch already contains the resolution.

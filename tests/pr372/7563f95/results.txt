@@ -1,0 +1,51 @@
+Userspace simulations | runtime-pm-on-378 | 7563f956e8d0dc36ec40adf47060357b27ee7e13
+
+The first test exercises the driver-local PM wrapper with stubbed kernel
+helpers. The second tests the suspend and resume callbacks with simulated
+hardware and firmware. Neither test exercises physical capture.
+
+--- PM helper simulation ---
+fthd_pm_resume_and_get() extracted from 7563f956e8d0dc36ec40adf47060357b27ee7e13
+Userspace PM stubs only. Native inputs model the kernel helper's return value.
+Kernel 5.4.0 | helper available=0 | expect fallback
+  input=0 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=-5 result=-5 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-22 result=-22 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-11 result=-11 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=1 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=2 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  6 cases passed
+Kernel 5.4.0 | helper available=1 | expect fallback
+  input=0 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=-5 result=-5 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-22 result=-22 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-11 result=-11 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=1 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=2 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  6 cases passed
+Kernel 5.9.0 | helper available=0 | expect fallback
+  input=0 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=-5 result=-5 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-22 result=-22 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=-11 result=-11 get_sync=1 native=0 put_noidle=1 refs_delta=+0
+  input=1 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  input=2 result=0 get_sync=1 native=0 put_noidle=0 refs_delta=+1
+  6 cases passed
+Kernel 5.10.0 | helper available=1 | expect native
+  input=0 result=0 get_sync=0 native=1 put_noidle=0 refs_delta=+1
+  input=-5 result=-5 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  input=-22 result=-22 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  input=-11 result=-11 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  4 cases passed
+Kernel 7.3.11 | helper available=1 | expect native
+  input=0 result=0 get_sync=0 native=1 put_noidle=0 refs_delta=+1
+  input=-5 result=-5 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  input=-22 result=-22 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  input=-11 result=-11 get_sync=0 native=1 put_noidle=0 refs_delta=+0
+  4 cases passed
+PASS: 26 cases across 5 simulated kernel profiles
+
+--- PM callback simulation ---
+Commit 7563f956e8d0dc36ec40adf47060357b27ee7e13 tree 906f0105c6ec0515e8c1082eaadab1daf8d705c8
+MacBook10,1 (facetimehd/1675_01XX.dat) simulated, same private state throughout: 30 calibrated resumes and suspends, 28 failed resumes (20 host allocation, 4 reservation, 1 missing firmware, 3 handshake) each followed by a successful retry. All tracked resources balanced and pointers cleared.
+MacBookPro12,1 (facetimehd/1871_01XX.dat) simulated, same private state throughout: 30 calibrated resumes and suspends, 28 failed resumes (20 host allocation, 4 reservation, 1 missing firmware, 3 handshake) each followed by a successful retry. All tracked resources balanced and pointers cleared.
