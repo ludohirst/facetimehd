@@ -8,6 +8,8 @@ The merge alone has tree ID `45ace0545d0e20bdf6fe1987da1b0d952c5a7c05`. This is 
 
 Jonathan added the driver-local PM wrapper on top of `2ee92ba`. The [MacBook10,1 test](7563f95/hardware.md) passed build and capture, including three runtime wakes. The notes cover a separate log message during restoration. [All six kernel builds](7563f95/build.log) passed, including Ubuntu 5.4.0-216. The [userspace results](7563f95/results.txt) cover the wrapper and simulated resume failures.
 
+The [awake idle measurements](7563f95/power.md) compare both camera power policies with the display on and off. The camera and port reached D3hot in both automatic intervals. The processor reached package C10 with the display off.
+
 The driver files on this branch still contain the original merge. The instructions below reproduce that merge.
 
 ## Review the changes

@@ -20,4 +20,8 @@ The test module unloaded and the immediate journal check passed. The runner mark
 
 The original driver and power settings were restored and verified. The original driver captured 30 frames both before and after the trial.
 
+## Awake idle power
+
+A [separate power comparison](power.md) used the same revision with the camera closed. With automatic camera suspension the processor spent 62.33% of the lit interval in package C8 and 70.16% of the blanked interval in package C10. The [minute readings](power.csv) and [test log](power.log) include both camera policies.
+
 [Six kernel builds](build.log) · [Userspace simulations](results.txt)

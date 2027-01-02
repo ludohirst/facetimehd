@@ -1,0 +1,934 @@
+Stage 2   2027-01-02   7.3.11-300.fc45.x86_64
+Launch instructions and exact timestamps omitted.
+
+Kit SHA256 8c4a477d0512ae005f233c29e5725935408e83b542bf715a4394612d7c25b673
+MacBook10,1   7.3.11-300.fc45.x86_64   test revision 7563f956e8d0dc36ec40adf47060357b27ee7e13
+SOUTHPORT_C covers camera and Wi-Fi. Display transition counts include blanking and wake.
+     1.5s  Original module unversioned, camera D0/on/active port D0/auto/active
+     1.5s  Building the temporary module with Fedora akmods for 7.3.11-300.fc45.x86_64
+    10.4s  Module signing metadata, kernel, version, PCI ID and firmware declaration checked.
+    10.7s  DPMS card1-eDP-1 brightness 23 keyboard ['0']
+    10.7s  Temporarily switching drivers. Leave the lid open and the MacBook untouched.
+    11.4s  Test module 0.1-1.850.j.g7563f956e8d0.fc45 camera D0/on/active port D0/auto/active
+    13.5s  A Screen on, camera on. Settling for 60s, then 5 minutes.
+Timed interval
+Elapsed_s   eDP   W   camera   bridge   SOUTHPORT_C   GPU_runtime
+5.00   On   2.910250   D0/on/active   D0/auto/active   0x883c883c   active
+10.00   On   2.891880   D0/on/active   D0/auto/active   0x883c883c   active
+15.00   On   2.849644   D0/on/active   D0/auto/active   0x883c883c   active
+20.00   On   3.403410   D0/on/active   D0/auto/active   0x883c883c   active
+25.00   On   3.262293   D0/on/active   D0/auto/active   0x883c883c   active
+30.00   On   3.427900   D0/on/active   D0/auto/active   0x883c883c   active
+35.00   On   2.864535   D0/on/active   D0/auto/active   0x883c883c   active
+40.00   On   2.856232   D0/on/active   D0/auto/active   0x883c883c   active
+45.00   On   2.896351   D0/on/active   D0/auto/active   0x883c883c   active
+50.00   On   3.053664   D0/on/active   D0/auto/active   0x883c883c   active
+55.00   On   2.962386   D0/on/active   D0/auto/active   0x883c883c   active
+60.00   On   3.070260   D0/on/active   D0/auto/active   0x883c883c   active
+A minute 1   3.037 W battery   0.337 W package   camera/port suspended 0.00%/0.00%   PC2 11.1163%  PC3 0.1011%  PC6 6.1452%  PC7 79.3097%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+65.00   On   2.919488   D0/on/active   D0/auto/active   0x883c883c   active
+70.00   On   3.169072   D0/on/active   D0/auto/active   0x883c883c   active
+75.00   On   2.929194   D0/on/active   D0/auto/active   0x883c883c   active
+80.00   On   3.672027   D0/on/active   D0/auto/active   0x883c883c   active
+85.00   On   3.349564   D0/on/active   D0/auto/active   0x883c883c   active
+90.00   On   2.861085   D0/on/active   D0/auto/active   0x883c883c   active
+95.00   On   3.753558   D0/on/active   D0/auto/active   0x883c883c   active
+100.00   On   2.818600   D0/on/active   D0/auto/active   0x883c883c   active
+105.00   On   3.075961   D0/on/active   D0/auto/active   0x883c883c   active
+110.00   On   2.951596   D0/on/active   D0/auto/active   0x883c883c   active
+115.00   On   2.893210   D0/on/active   D0/auto/active   0x883c883c   active
+120.00   On   2.883876   D0/on/active   D0/auto/active   0x883c883c   active
+A minute 2   3.106 W battery   0.338 W package   camera/port suspended 0.00%/0.00%   PC2 11.1505%  PC3 0.0965%  PC6 5.1377%  PC7 80.2132%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+125.00   On   2.982960   D0/on/active   D0/auto/active   0x883c883c   active
+130.00   On   2.875589   D0/on/active   D0/auto/active   0x883c883c   active
+135.00   On   2.999532   D0/on/active   D0/auto/active   0x883c883c   active
+140.00   On   3.858946   D0/on/active   D0/auto/active   0x883c883c   active
+145.00   On   2.890767   D0/on/active   D0/auto/active   0x883c883c   active
+150.00   On   3.501594   D0/on/active   D0/auto/active   0x883c883c   active
+155.00   On   3.396030   D0/on/active   D0/auto/active   0x883c883c   active
+160.00   On   2.898000   D0/on/active   D0/auto/active   0x883c883c   active
+165.00   On   3.575664   D0/on/active   D0/auto/active   0x883c883c   active
+170.00   On   3.668926   D0/on/active   D0/auto/active   0x883c883c   active
+175.00   On   3.590916   D0/on/active   D0/auto/active   0x883c883c   active
+180.00   On   2.864534   D0/on/active   D0/auto/active   0x883c883c   active
+A minute 3   3.259 W battery   0.338 W package   camera/port suspended 0.00%/0.00%   PC2 11.2115%  PC3 0.1261%  PC6 5.3158%  PC7 79.9354%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+185.00   On   3.539988   D0/on/active   D0/auto/active   0x883c883c   active
+190.00   On   2.947680   D0/on/active   D0/auto/active   0x883c883c   active
+195.00   On   2.914560   D0/on/active   D0/auto/active   0x883c883c   active
+200.00   On   2.912800   D0/on/active   D0/auto/active   0x883c883c   active
+205.00   On   2.913504   D0/on/active   D0/auto/active   0x883c883c   active
+210.00   On   3.218197   D0/on/active   D0/auto/active   0x883c883c   active
+215.00   On   3.406004   D0/on/active   D0/auto/active   0x883c883c   active
+220.00   On   2.912096   D0/on/active   D0/auto/active   0x883c883c   active
+225.00   On   3.193764   D0/on/active   D0/auto/active   0x883c883c   active
+230.00   On   3.333616   D0/on/active   D0/auto/active   0x883c883c   active
+235.00   On   3.051999   D0/on/active   D0/auto/active   0x883c883c   active
+240.00   On   3.251682   D0/on/active   D0/auto/active   0x883c883c   active
+A minute 4   3.133 W battery   0.336 W package   camera/port suspended 0.00%/0.00%   PC2 11.0955%  PC3 0.1053%  PC6 4.8297%  PC7 80.6941%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+245.00   On   3.126060   D0/on/active   D0/auto/active   0x883c883c   active
+250.00   On   2.962092   D0/on/active   D0/auto/active   0x883c883c   active
+255.00   On   3.894228   D0/on/active   D0/auto/active   0x883c883c   active
+260.00   On   3.752310   D0/on/active   D0/auto/active   0x883c883c   active
+265.00   On   3.827158   D0/on/active   D0/auto/active   0x883c883c   active
+270.00   On   3.405180   D0/on/active   D0/auto/active   0x883c883c   active
+275.00   On   3.222960   D0/on/active   D0/auto/active   0x883c883c   active
+280.00   On   2.827314   D0/on/active   D0/auto/active   0x883c883c   active
+285.00   On   3.132435   D0/on/active   D0/auto/active   0x883c883c   active
+290.00   On   2.918604   D0/on/active   D0/auto/active   0x883c883c   active
+295.00   On   2.957796   D0/on/active   D0/auto/active   0x883c883c   active
+300.00   On   2.950962   D0/on/active   D0/auto/active   0x883c883c   active
+A minute 5   3.248 W battery   0.344 W package   camera/port suspended 0.00%/0.00%   PC2 11.3149%  PC3 0.1061%  PC6 5.1771%  PC7 79.6098%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+A   3.157 W battery   0.338 W package   camera/port suspended 0.00%/0.00%   PC2 11.1777%  PC3 0.1070%  PC6 5.3213%  PC7 79.9522%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+Duration 300.085s   package deltas in us {2: 33542661, 3: 321184, 6: 15968530, 7: 239924527, 8: 0, 9: 0, 10: 0}
+SOUTHPORT_C counts every 5s   {'0x883c883c': 60}
+CPU idle requests   CPU  state  name  entries  time_us  disabled  latency_us  target_us
+cpu0  state0  POLL  35  1390  0  0  0
+cpu0  state1  C1  629  160163  0  2  2
+cpu0  state2  C1E  2046  167345  0  10  20
+cpu0  state3  C3  3456  350272  0  70  100
+cpu0  state4  C6  6101  2882418  0  85  200
+cpu0  state5  C7s  0  0  0  124  800
+cpu0  state6  C8  2530  1911739  0  200  800
+cpu0  state7  C9  111  834200  0  480  5000
+cpu0  state8  C10  10677  290482206  0  890  5000
+cpu1  state0  POLL  0  0  0  0  0
+cpu1  state1  C1  19  165  0  2  2
+cpu1  state2  C1E  151  16928  0  10  20
+cpu1  state3  C3  357  34518  0  70  100
+cpu1  state4  C6  2564  1796561  0  85  200
+cpu1  state5  C7s  0  0  0  124  800
+cpu1  state6  C8  2507  2584818  0  200  800
+cpu1  state7  C9  26  119958  0  480  5000
+cpu1  state8  C10  11052  293902510  0  890  5000
+cpu2  state0  POLL  3  178  0  0  0
+cpu2  state1  C1  24  1109  0  2  2
+cpu2  state2  C1E  111  10226  0  10  20
+cpu2  state3  C3  178  21455  0  70  100
+cpu2  state4  C6  3161  2152731  0  85  200
+cpu2  state5  C7s  0  0  0  124  800
+cpu2  state6  C8  1836  1826917  0  200  800
+cpu2  state7  C9  157  304924  0  480  5000
+cpu2  state8  C10  10325  293740958  0  890  5000
+cpu3  state0  POLL  3  152  0  0  0
+cpu3  state1  C1  24  245  0  2  2
+cpu3  state2  C1E  152  14869  0  10  20
+cpu3  state3  C3  290  36338  0  70  100
+cpu3  state4  C6  2916  2043240  0  85  200
+cpu3  state5  C7s  0  0  0  124  800
+cpu3  state6  C8  1680  1786842  0  200  800
+cpu3  state7  C9  26  123106  0  480  5000
+cpu3  state8  C10  9474  294637500  0  890  5000
+Idle entries C8/C9/C10   cpu0 2530/111/10677   cpu1 2507/26/11052   cpu2 1836/157/10325   cpu3 1680/26/9474
+CPU online   0-3 -> 0-3   per-CPU QoS us   {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'} -> {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'}
+PCI address  vendor:device  driver  state/control/runtime start -> end  suspended_ms  active_ms
+0000:00:00.0  8086:590c  skl_uncore  D0/auto/active -> D0/auto/active  0  300123
+0000:00:02.0  8086:591e  i915  D0/auto/active -> D0/auto/active  0  300123
+0000:00:14.0  8086:9d2f  xhci_hcd  D3hot/auto/suspended -> D3hot/auto/suspended  300123  0
+0000:00:15.0  8086:9d60  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300122  0
+0000:00:15.2  8086:9d62  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300122  0
+0000:00:16.0  8086:9d3a  mei_me  D0/auto/suspended -> D0/auto/suspended  300123  0
+0000:00:19.0  8086:9d66  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300123  0
+0000:00:1c.0  8086:9d10  pcieport  D0/auto/active -> D0/auto/active  0  300123
+0000:00:1d.0  8086:9d18  pcieport  D0/auto/active -> D0/auto/active  0  300122
+0000:00:1d.1  8086:9d19  pcieport  D0/auto/active -> D0/auto/active  0  300122
+Camera port   D0/auto/active -> D0/auto/active   suspended 0 ms
+0000:00:1e.0  8086:9d27  intel-lpss  D0/auto/active -> D0/auto/active  0  300122
+0000:00:1e.3  8086:9d2a  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  299500  622
+0000:00:1f.0  8086:9d4b  unbound  D0/auto/suspended -> D0/auto/suspended  300122  0
+0000:00:1f.2  8086:9d21  unbound  D0/auto/suspended -> D0/auto/suspended  300122  0
+0000:00:1f.3  8086:9d71  snd_hda_intel  D3hot/auto/suspended -> D3hot/auto/suspended  300122  0
+0000:00:1f.4  8086:9d23  i801_smbus  D0/auto/suspended -> D0/auto/suspended  300122  0
+0000:01:00.0  106b:2003  nvme  D0/on/active -> D0/on/active  0  300122
+0000:02:00.0  14e4:43a3  brcmfmac  D0/on/active -> D0/on/active  0  300123
+0000:03:00.0  14e4:1570  facetimehd  D0/on/active -> D0/on/active  0  300122
+Camera   D0/on/active -> D0/on/active   suspended 0 ms
+Intel PMC ltr at start
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x88468846 Non-Snoop(ns): 71680 Snoop(ns): 71680 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x883c883c Non-Snoop(ns): 61440 Snoop(ns): 61440 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7c3e1f Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC ltr at end
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x90049004 Non-Snoop(ns): 4194304 Snoop(ns): 4194304 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x883c883c Non-Snoop(ns): 61440 Snoop(ns): 61440 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7c3e1f Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC gating at start
+PMC0:PCH IP: 0 - PMC State: On
+PMC0:PCH IP: 1 - OPI-DMI State: On
+PMC0:PCH IP: 2 - SPI / eSPI State: On
+PMC0:PCH IP: 3 - XHCI State: On
+PMC0:PCH IP: 4 - SPA State: Off
+PMC0:PCH IP: 5 - SPB State: Off
+PMC0:PCH IP: 6 - SPC State: On
+PMC0:PCH IP: 7 - GBE State: Off
+PMC0:PCH IP: 8 - SATA State: Off
+PMC0:PCH IP: 9 - HDA-PGD0 State: Off
+PMC0:PCH IP: 10 - HDA-PGD1 State: Off
+PMC0:PCH IP: 11 - HDA-PGD2 State: Off
+PMC0:PCH IP: 12 - HDA-PGD3 State: Off
+PMC0:PCH IP: 13 - RSVD State: Off
+PMC0:PCH IP: 14 - LPSS State: On
+PMC0:PCH IP: 15 - LPC State: Off
+PMC0:PCH IP: 16 - SMB State: Off
+PMC0:PCH IP: 17 - ISH State: Off
+PMC0:PCH IP: 18 - P2SB State: Off
+PMC0:PCH IP: 19 - DFX State: Off
+PMC0:PCH IP: 20 - SCC State: Off
+PMC0:PCH IP: 21 - RSVD State: Off
+PMC0:PCH IP: 22 - FUSE State: On
+PMC0:PCH IP: 23 - CAMERA State: Off
+PMC0:PCH IP: 24 - RSVD State: Off
+PMC0:PCH IP: 25 - USB3-OTG State: Off
+PMC0:PCH IP: 26 - EXI State: Off
+PMC0:PCH IP: 27 - CSE State: Off
+PMC0:PCH IP: 28 - CSME_KVM State: Off
+PMC0:PCH IP: 29 - CSME_PMT State: Off
+PMC0:PCH IP: 30 - CSME_CLINK State: Off
+PMC0:PCH IP: 31 - CSME_PTIO State: Off
+PMC0:PCH IP: 32 - CSME_USBR State: Off
+PMC0:PCH IP: 33 - CSME_SUSRAM State: Off
+PMC0:PCH IP: 34 - CSME_SMT State: On
+PMC0:PCH IP: 35 - RSVD State: Off
+PMC0:PCH IP: 36 - CSME_SMS2 State: On
+PMC0:PCH IP: 37 - CSME_SMS1 State: On
+PMC0:PCH IP: 38 - CSME_RTC State: Off
+PMC0:PCH IP: 39 - CSME_PSF State: On
+Intel PMC gating at end
+PMC0:PCH IP: 0 - PMC State: On
+PMC0:PCH IP: 1 - OPI-DMI State: On
+PMC0:PCH IP: 2 - SPI / eSPI State: On
+PMC0:PCH IP: 3 - XHCI State: On
+PMC0:PCH IP: 4 - SPA State: Off
+PMC0:PCH IP: 5 - SPB State: Off
+PMC0:PCH IP: 6 - SPC State: On
+PMC0:PCH IP: 7 - GBE State: Off
+PMC0:PCH IP: 8 - SATA State: Off
+PMC0:PCH IP: 9 - HDA-PGD0 State: Off
+PMC0:PCH IP: 10 - HDA-PGD1 State: Off
+PMC0:PCH IP: 11 - HDA-PGD2 State: Off
+PMC0:PCH IP: 12 - HDA-PGD3 State: Off
+PMC0:PCH IP: 13 - RSVD State: Off
+PMC0:PCH IP: 14 - LPSS State: On
+PMC0:PCH IP: 15 - LPC State: Off
+PMC0:PCH IP: 16 - SMB State: Off
+PMC0:PCH IP: 17 - ISH State: Off
+PMC0:PCH IP: 18 - P2SB State: Off
+PMC0:PCH IP: 19 - DFX State: Off
+PMC0:PCH IP: 20 - SCC State: Off
+PMC0:PCH IP: 21 - RSVD State: Off
+PMC0:PCH IP: 22 - FUSE State: On
+PMC0:PCH IP: 23 - CAMERA State: Off
+PMC0:PCH IP: 24 - RSVD State: Off
+PMC0:PCH IP: 25 - USB3-OTG State: Off
+PMC0:PCH IP: 26 - EXI State: Off
+PMC0:PCH IP: 27 - CSE State: Off
+PMC0:PCH IP: 28 - CSME_KVM State: Off
+PMC0:PCH IP: 29 - CSME_PMT State: Off
+PMC0:PCH IP: 30 - CSME_CLINK State: Off
+PMC0:PCH IP: 31 - CSME_PTIO State: Off
+PMC0:PCH IP: 32 - CSME_USBR State: Off
+PMC0:PCH IP: 33 - CSME_SUSRAM State: Off
+PMC0:PCH IP: 34 - CSME_SMT State: Off
+PMC0:PCH IP: 35 - RSVD State: Off
+PMC0:PCH IP: 36 - CSME_SMS2 State: Off
+PMC0:PCH IP: 37 - CSME_SMS1 State: Off
+PMC0:PCH IP: 38 - CSME_RTC State: Off
+PMC0:PCH IP: 39 - CSME_PSF State: Off
+Display counts {'DC5': '15', 'DC6': '0'} -> {'DC5': '15', 'DC6': '0'}   entries {'DC5': 0, 'DC6': 0}   includes settling and any screen transitions.
+   376.0s  B Screen on, camera auto. Settling for 60s, then 5 minutes.
+Timed interval
+Elapsed_s   eDP   W   camera   bridge   SOUTHPORT_C   GPU_runtime
+5.00   On   2.971800   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+10.00   On   3.112889   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+15.00   On   3.103504   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+20.00   On   2.906816   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+25.00   On   2.922978   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+30.00   On   3.046095   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+35.00   On   2.839720   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+40.00   On   3.341250   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+45.00   On   3.373432   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+50.00   On   3.087370   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+55.00   On   2.971440   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+60.00   On   3.259935   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+B minute 1   3.078 W battery   0.344 W package   camera/port suspended 100.00%/100.00%   PC2 14.0839%  PC3 0.0849%  PC6 1.1888%  PC7 12.7042%  PC8 68.6221%  PC9 0.0000%  PC10 0.0000%
+65.00   On   2.971800   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+70.00   On   2.806360   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+75.00   On   3.136140   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+80.00   On   2.888550   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+85.00   On   2.838688   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+90.00   On   4.007070   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+95.00   On   3.397352   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+100.00   On   3.035264   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+105.00   On   3.379630   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+110.00   On   3.395704   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+115.00   On   3.036000   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+120.00   On   2.970720   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+B minute 2   3.155 W battery   0.344 W package   camera/port suspended 100.00%/100.00%   PC2 13.7592%  PC3 0.0973%  PC6 2.7886%  PC7 23.0264%  PC8 57.0084%  PC9 0.0000%  PC10 0.0000%
+125.00   On   3.552733   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+130.00   On   2.985776   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+135.00   On   2.952068   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+140.00   On   3.699311   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+145.00   On   2.950994   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+150.00   On   3.035264   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+155.00   On   3.043881   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+160.00   On   3.001908   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+165.00   On   3.479812   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+170.00   On   3.319511   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+175.00   On   3.427424   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+180.00   On   2.985414   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+B minute 3   3.203 W battery   0.346 W package   camera/port suspended 100.00%/100.00%   PC2 13.8306%  PC3 0.0843%  PC6 0.6337%  PC7 25.5398%  PC8 56.5722%  PC9 0.0000%  PC10 0.0000%
+185.00   On   2.985052   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+190.00   On   3.009425   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+195.00   On   3.149208   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+200.00   On   3.016938   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+205.00   On   2.819106   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+210.00   On   3.442230   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+215.00   On   3.410532   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+220.00   On   3.041667   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+225.00   On   3.024447   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+230.00   On   2.973557   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+235.00   On   3.271280   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+240.00   On   3.005775   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+B minute 4   3.096 W battery   0.347 W package   camera/port suspended 100.00%/100.00%   PC2 13.9481%  PC3 0.0848%  PC6 2.4897%  PC7 24.4624%  PC8 55.5653%  PC9 0.0000%  PC10 0.0000%
+245.00   On   3.105726   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+250.00   On   2.974640   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+255.00   On   2.973196   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+260.00   On   2.924845   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+265.00   On   2.932372   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+270.00   On   3.046580   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+275.00   On   2.916606   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+280.00   On   3.286164   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+285.00   On   3.287361   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+290.00   On   3.336795   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+295.00   On   3.080264   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+300.00   On   3.396512   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+B minute 5   3.105 W battery   0.344 W package   camera/port suspended 100.00%/100.00%   PC2 14.4535%  PC3 0.0829%  PC6 0.6247%  PC7 7.7644%  PC8 73.8893%  PC9 0.0000%  PC10 0.0000%
+B   3.127 W battery   0.345 W package   camera/port suspended 100.00%/100.00%   PC2 14.0150%  PC3 0.0868%  PC6 1.5450%  PC7 18.6981%  PC8 62.3330%  PC9 0.0000%  PC10 0.0000%
+Duration 300.084s   package deltas in us {2: 42056947, 3: 260566, 6: 4636174, 7: 56109970, 8: 187051506, 9: 0, 10: 0}
+SOUTHPORT_C counts every 5s   {'0x90039003': 48, '0x883c883c': 12}
+CPU idle requests   CPU  state  name  entries  time_us  disabled  latency_us  target_us
+cpu0  state0  POLL  19  872  0  0  0
+cpu0  state1  C1  552  143343  0  2  2
+cpu0  state2  C1E  1799  172047  0  10  20
+cpu0  state3  C3  2414  301986  0  70  100
+cpu0  state4  C6  6211  2920736  0  85  200
+cpu0  state5  C7s  0  0  0  124  800
+cpu0  state6  C8  2090  1674809  0  200  800
+cpu0  state7  C9  56  546865  0  480  5000
+cpu0  state8  C10  9377  290779721  0  890  5000
+cpu1  state0  POLL  3  172  0  0  0
+cpu1  state1  C1  39  3254  0  2  2
+cpu1  state2  C1E  198  15288  0  10  20
+cpu1  state3  C3  362  35671  0  70  100
+cpu1  state4  C6  3247  2217297  0  85  200
+cpu1  state5  C7s  0  0  0  124  800
+cpu1  state6  C8  2231  2337032  0  200  800
+cpu1  state7  C9  17  283030  0  480  5000
+cpu1  state8  C10  11725  293685171  0  890  5000
+cpu2  state0  POLL  2  114  0  0  0
+cpu2  state1  C1  21  254  0  2  2
+cpu2  state2  C1E  136  12989  0  10  20
+cpu2  state3  C3  331  35244  0  70  100
+cpu2  state4  C6  2428  1701298  0  85  200
+cpu2  state5  C7s  0  0  0  124  800
+cpu2  state6  C8  1320  1374582  0  200  800
+cpu2  state7  C9  37  75541  0  480  5000
+cpu2  state8  C10  9666  295009230  0  890  5000
+cpu3  state0  POLL  3  137  0  0  0
+cpu3  state1  C1  30  267  0  2  2
+cpu3  state2  C1E  131  9584  0  10  20
+cpu3  state3  C3  288  24890  0  70  100
+cpu3  state4  C6  2174  1607736  0  85  200
+cpu3  state5  C7s  0  0  0  124  800
+cpu3  state6  C8  1926  2069586  0  200  800
+cpu3  state7  C9  18  111497  0  480  5000
+cpu3  state8  C10  8829  294943355  0  890  5000
+Idle entries C8/C9/C10   cpu0 2090/56/9377   cpu1 2231/17/11725   cpu2 1320/37/9666   cpu3 1926/18/8829
+CPU online   0-3 -> 0-3   per-CPU QoS us   {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'} -> {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'}
+PCI address  vendor:device  driver  state/control/runtime start -> end  suspended_ms  active_ms
+0000:00:00.0  8086:590c  skl_uncore  D0/auto/active -> D0/auto/active  0  300118
+0000:00:02.0  8086:591e  i915  D0/auto/active -> D0/auto/active  0  300119
+0000:00:14.0  8086:9d2f  xhci_hcd  D3hot/auto/suspended -> D3hot/auto/suspended  300119  0
+0000:00:15.0  8086:9d60  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300119  0
+0000:00:15.2  8086:9d62  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300119  0
+0000:00:16.0  8086:9d3a  mei_me  D0/auto/suspended -> D0/auto/suspended  300119  0
+0000:00:19.0  8086:9d66  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300119  0
+0000:00:1c.0  8086:9d10  pcieport  D0/auto/active -> D0/auto/active  0  300119
+0000:00:1d.0  8086:9d18  pcieport  D0/auto/active -> D0/auto/active  0  300120
+0000:00:1d.1  8086:9d19  pcieport  D3hot/auto/suspended -> D3hot/auto/suspended  300119  0
+Camera port   D3hot/auto/suspended -> D3hot/auto/suspended   suspended 300119 ms
+0000:00:1e.0  8086:9d27  intel-lpss  D0/auto/active -> D0/auto/active  0  300120
+0000:00:1e.3  8086:9d2a  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300120  0
+0000:00:1f.0  8086:9d4b  unbound  D0/auto/suspended -> D0/auto/suspended  300121  0
+0000:00:1f.2  8086:9d21  unbound  D0/auto/suspended -> D0/auto/suspended  300121  0
+0000:00:1f.3  8086:9d71  snd_hda_intel  D3hot/auto/suspended -> D3hot/auto/suspended  300120  0
+0000:00:1f.4  8086:9d23  i801_smbus  D0/auto/suspended -> D0/auto/suspended  300121  0
+0000:01:00.0  106b:2003  nvme  D0/on/active -> D0/on/active  0  300121
+0000:02:00.0  14e4:43a3  brcmfmac  D0/on/active -> D0/on/active  0  300121
+0000:03:00.0  14e4:1570  facetimehd  D3hot/auto/suspended -> D3hot/auto/suspended  300121  0
+Camera   D3hot/auto/suspended -> D3hot/auto/suspended   suspended 300121 ms
+Intel PMC ltr at start
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x88468846 Non-Snoop(ns): 71680 Snoop(ns): 71680 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x90039003 Non-Snoop(ns): 3145728 Snoop(ns): 3145728 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x904824 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC ltr at end
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x90049004 Non-Snoop(ns): 4194304 Snoop(ns): 4194304 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x883c883c Non-Snoop(ns): 61440 Snoop(ns): 61440 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7c3e1f Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC gating at start
+PMC0:PCH IP: 0 - PMC State: On
+PMC0:PCH IP: 1 - OPI-DMI State: On
+PMC0:PCH IP: 2 - SPI / eSPI State: On
+PMC0:PCH IP: 3 - XHCI State: On
+PMC0:PCH IP: 4 - SPA State: Off
+PMC0:PCH IP: 5 - SPB State: Off
+PMC0:PCH IP: 6 - SPC State: On
+PMC0:PCH IP: 7 - GBE State: Off
+PMC0:PCH IP: 8 - SATA State: Off
+PMC0:PCH IP: 9 - HDA-PGD0 State: Off
+PMC0:PCH IP: 10 - HDA-PGD1 State: Off
+PMC0:PCH IP: 11 - HDA-PGD2 State: Off
+PMC0:PCH IP: 12 - HDA-PGD3 State: Off
+PMC0:PCH IP: 13 - RSVD State: Off
+PMC0:PCH IP: 14 - LPSS State: On
+PMC0:PCH IP: 15 - LPC State: Off
+PMC0:PCH IP: 16 - SMB State: Off
+PMC0:PCH IP: 17 - ISH State: Off
+PMC0:PCH IP: 18 - P2SB State: Off
+PMC0:PCH IP: 19 - DFX State: Off
+PMC0:PCH IP: 20 - SCC State: Off
+PMC0:PCH IP: 21 - RSVD State: Off
+PMC0:PCH IP: 22 - FUSE State: On
+PMC0:PCH IP: 23 - CAMERA State: Off
+PMC0:PCH IP: 24 - RSVD State: Off
+PMC0:PCH IP: 25 - USB3-OTG State: Off
+PMC0:PCH IP: 26 - EXI State: Off
+PMC0:PCH IP: 27 - CSE State: Off
+PMC0:PCH IP: 28 - CSME_KVM State: Off
+PMC0:PCH IP: 29 - CSME_PMT State: Off
+PMC0:PCH IP: 30 - CSME_CLINK State: Off
+PMC0:PCH IP: 31 - CSME_PTIO State: Off
+PMC0:PCH IP: 32 - CSME_USBR State: Off
+PMC0:PCH IP: 33 - CSME_SUSRAM State: Off
+PMC0:PCH IP: 34 - CSME_SMT State: Off
+PMC0:PCH IP: 35 - RSVD State: Off
+PMC0:PCH IP: 36 - CSME_SMS2 State: Off
+PMC0:PCH IP: 37 - CSME_SMS1 State: Off
+PMC0:PCH IP: 38 - CSME_RTC State: Off
+PMC0:PCH IP: 39 - CSME_PSF State: Off
+Intel PMC gating at end
+unchanged
+Display counts {'DC5': '15', 'DC6': '0'} -> {'DC5': '15', 'DC6': '0'}   entries {'DC5': 0, 'DC6': 0}   includes settling and any screen transitions.
+   739.6s  C Screen off, camera on. Settling for 60s, then 5 minutes.
+Timed interval
+Elapsed_s   eDP   W   camera   bridge   SOUTHPORT_C   GPU_runtime
+5.00   Off   1.412460   D0/on/active   D0/auto/active   0x883c883c   active
+10.00   Off   0.909590   D0/on/active   D0/auto/active   0x883c883c   suspended
+15.00   Off   1.685652   D0/on/active   D0/auto/active   0x883c883c   active
+20.00   Off   1.115910   D0/on/active   D0/auto/active   0x883c883c   active
+25.00   Off   0.975624   D0/on/active   D0/auto/active   0x883c883c   active
+30.00   Off   1.190880   D0/on/active   D0/auto/active   0x883c883c   suspended
+35.00   Off   1.273580   D0/on/active   D0/auto/active   0x883c883c   suspended
+40.00   Off   1.569210   D0/on/active   D0/auto/active   0x883c883c   active
+45.00   Off   1.405220   D0/on/active   D0/auto/active   0x883c883c   active
+50.00   Off   1.421236   D0/on/active   D0/auto/active   0x883c883c   active
+55.00   Off   0.926016   D0/on/active   D0/auto/active   0x883c883c   suspended
+60.00   Off   0.934510   D0/on/active   D0/auto/active   0x883c883c   suspended
+C minute 1   1.235 W battery   0.199 W package   camera/port suspended 0.00%/0.00%   PC2 2.9494%  PC3 0.0908%  PC6 89.4958%  PC7 1.4274%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+65.00   Off   1.412460   D0/on/active   D0/auto/active   0x883c883c   active
+70.00   Off   1.183039   D0/on/active   D0/auto/active   0x883c883c   active
+75.00   Off   1.429672   D0/on/active   D0/auto/active   0x883c883c   active
+80.00   Off   1.428980   D0/on/active   D0/auto/active   0x883c883c   suspended
+85.00   Off   0.951280   D0/on/active   D0/auto/active   0x883c883c   suspended
+90.00   Off   1.479077   D0/on/active   D0/auto/active   0x883c883c   active
+95.00   Off   0.984011   D0/on/active   D0/auto/active   0x883c883c   active
+100.00   Off   0.884783   D0/on/active   D0/auto/active   0x883c883c   suspended
+105.00   Off   0.942666   D0/on/active   D0/auto/active   0x883c883c   suspended
+110.00   Off   1.438110   D0/on/active   D0/auto/active   0x883c883c   active
+115.00   Off   0.942552   D0/on/active   D0/auto/active   0x883c883c   active
+120.00   Off   1.058048   D0/on/active   D0/auto/active   0x883c883c   active
+C minute 2   1.178 W battery   0.177 W package   camera/port suspended 0.00%/0.00%   PC2 2.5376%  PC3 0.0933%  PC6 92.6643%  PC7 0.8563%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+125.00   Off   1.091244   D0/on/active   D0/auto/active   0x883c883c   suspended
+130.00   Off   1.438110   D0/on/active   D0/auto/active   0x883c883c   suspended
+135.00   Off   1.470636   D0/on/active   D0/auto/active   0x883c883c   active
+140.00   Off   1.479256   D0/on/active   D0/auto/active   0x883c883c   active
+145.00   Off   0.901103   D0/on/active   D0/auto/active   0x883c883c   suspended
+150.00   Off   1.008818   D0/on/active   D0/auto/active   0x883c883c   suspended
+155.00   Off   0.917526   D0/on/active   D0/auto/active   0x883c883c   active
+160.00   Off   0.958972   D0/on/active   D0/auto/active   0x883c883c   active
+165.00   Off   1.017087   D0/on/active   D0/auto/active   0x883c883c   active
+170.00   Off   0.884783   D0/on/active   D0/auto/active   0x883c883c   suspended
+175.00   Off   0.892944   D0/on/active   D0/auto/active   0x883c883c   suspended
+180.00   Off   0.992400   D0/on/active   D0/auto/active   0x883c883c   active
+C minute 3   1.088 W battery   0.178 W package   camera/port suspended 0.00%/0.00%   PC2 2.5025%  PC3 0.0951%  PC6 92.1434%  PC7 1.3638%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+185.00   Off   0.900667   D0/on/active   D0/auto/active   0x883c883c   active
+190.00   Off   0.909700   D0/on/active   D0/auto/active   0x883c883c   suspended
+195.00   Off   1.545368   D0/on/active   D0/auto/active   0x883c883c   suspended
+200.00   Off   0.991920   D0/on/active   D0/auto/active   0x883c883c   suspended
+205.00   Off   1.314612   D0/on/active   D0/auto/active   0x883c883c   active
+210.00   Off   1.412289   D0/on/active   D0/auto/active   0x883c883c   active
+215.00   Off   1.016472   D0/on/active   D0/auto/active   0x883c883c   suspended
+220.00   Off   1.016718   D0/on/active   D0/auto/active   0x883c883c   suspended
+225.00   Off   1.412802   D0/on/active   D0/auto/active   0x883c883c   active
+230.00   Off   0.884462   D0/on/active   D0/auto/active   0x883c883c   active
+235.00   Off   0.909150   D0/on/active   D0/auto/active   0x883c883c   active
+240.00   Off   1.141260   D0/on/active   D0/auto/active   0x883c883c   suspended
+C minute 4   1.121 W battery   0.175 W package   camera/port suspended 0.00%/0.00%   PC2 2.4838%  PC3 0.0790%  PC6 93.3350%  PC7 0.3971%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+245.00   Off   0.992400   D0/on/active   D0/auto/active   0x883c883c   suspended
+250.00   Off   0.918081   D0/on/active   D0/auto/active   0x883c883c   active
+255.00   Off   1.421924   D0/on/active   D0/auto/active   0x883c883c   active
+260.00   Off   0.909260   D0/on/active   D0/auto/active   0x883c883c   suspended
+265.00   Off   1.017333   D0/on/active   D0/auto/active   0x883c883c   suspended
+270.00   Off   0.909260   D0/on/active   D0/auto/active   0x883c883c   active
+275.00   Off   0.884569   D0/on/active   D0/auto/active   0x883c883c   active
+280.00   Off   0.884783   D0/on/active   D0/auto/active   0x883c883c   active
+285.00   Off   0.959436   D0/on/active   D0/auto/active   0x883c883c   suspended
+290.00   Off   1.124040   D0/on/active   D0/auto/active   0x883c883c   suspended
+295.00   Off   1.024860   D0/on/active   D0/auto/active   0x883c883c   active
+300.00   Off   0.917415   D0/on/active   D0/auto/active   0x883c883c   active
+C minute 5   0.997 W battery   0.176 W package   camera/port suspended 0.00%/0.00%   PC2 2.4054%  PC3 0.1058%  PC6 93.3315%  PC7 0.4303%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+C   1.124 W battery   0.181 W package   camera/port suspended 0.00%/0.00%   PC2 2.5759%  PC3 0.0928%  PC6 92.1932%  PC7 0.8951%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+Duration 300.091s   package deltas in us {2: 7729917, 3: 278511, 6: 276663818, 7: 2686186, 8: 0, 9: 0, 10: 0}
+SOUTHPORT_C counts every 5s   {'0x883c883c': 60}
+CPU idle requests   CPU  state  name  entries  time_us  disabled  latency_us  target_us
+cpu0  state0  POLL  24  972  0  0  0
+cpu0  state1  C1  744  126689  0  2  2
+cpu0  state2  C1E  2060  147361  0  10  20
+cpu0  state3  C3  2074  311938  0  70  100
+cpu0  state4  C6  6163  2906455  0  85  200
+cpu0  state5  C7s  0  0  0  124  800
+cpu0  state6  C8  2453  2004786  0  200  800
+cpu0  state7  C9  85  812021  0  480  5000
+cpu0  state8  C10  10455  289958558  0  890  5000
+cpu1  state0  POLL  4  135  0  0  0
+cpu1  state1  C1  79  2828  0  2  2
+cpu1  state2  C1E  238  18774  0  10  20
+cpu1  state3  C3  368  36569  0  70  100
+cpu1  state4  C6  2932  2063419  0  85  200
+cpu1  state5  C7s  0  0  0  124  800
+cpu1  state6  C8  2201  2181667  0  200  800
+cpu1  state7  C9  19  72953  0  480  5000
+cpu1  state8  C10  10485  293840008  0  890  5000
+cpu2  state0  POLL  3  139  0  0  0
+cpu2  state1  C1  321  13278  0  2  2
+cpu2  state2  C1E  622  33647  0  10  20
+cpu2  state3  C3  486  51944  0  70  100
+cpu2  state4  C6  3941  2547779  0  85  200
+cpu2  state5  C7s  0  0  0  124  800
+cpu2  state6  C8  1985  1946354  0  200  800
+cpu2  state7  C9  73  1346664  0  480  5000
+cpu2  state8  C10  9580  291682334  0  890  5000
+cpu3  state0  POLL  4  228  0  0  0
+cpu3  state1  C1  207  8410  0  2  2
+cpu3  state2  C1E  502  26408  0  10  20
+cpu3  state3  C3  533  46962  0  70  100
+cpu3  state4  C6  3790  2539849  0  85  200
+cpu3  state5  C7s  0  0  0  124  800
+cpu3  state6  C8  2751  2870662  0  200  800
+cpu3  state7  C9  43  363248  0  480  5000
+cpu3  state8  C10  10879  292117116  0  890  5000
+Idle entries C8/C9/C10   cpu0 2453/85/10455   cpu1 2201/19/10485   cpu2 1985/73/9580   cpu3 2751/43/10879
+CPU online   0-3 -> 0-3   per-CPU QoS us   {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'} -> {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'}
+PCI address  vendor:device  driver  state/control/runtime start -> end  suspended_ms  active_ms
+0000:00:00.0  8086:590c  skl_uncore  D0/auto/active -> D0/auto/active  0  300125
+0000:00:02.0  8086:591e  i915  D0/auto/active -> D0/auto/active  130955  169171
+0000:00:14.0  8086:9d2f  xhci_hcd  D3hot/auto/suspended -> D3hot/auto/suspended  300126  0
+0000:00:15.0  8086:9d60  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300126  0
+0000:00:15.2  8086:9d62  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300126  0
+0000:00:16.0  8086:9d3a  mei_me  D0/auto/suspended -> D0/auto/suspended  300126  0
+0000:00:19.0  8086:9d66  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300126  0
+0000:00:1c.0  8086:9d10  pcieport  D0/auto/active -> D0/auto/active  0  300126
+0000:00:1d.0  8086:9d18  pcieport  D0/auto/active -> D0/auto/active  0  300127
+0000:00:1d.1  8086:9d19  pcieport  D0/auto/active -> D0/auto/active  0  300127
+Camera port   D0/auto/active -> D0/auto/active   suspended 0 ms
+0000:00:1e.0  8086:9d27  intel-lpss  D0/auto/active -> D0/auto/active  0  300127
+0000:00:1e.3  8086:9d2a  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  297120  3008
+0000:00:1f.0  8086:9d4b  unbound  D0/auto/suspended -> D0/auto/suspended  300128  0
+0000:00:1f.2  8086:9d21  unbound  D0/auto/suspended -> D0/auto/suspended  300128  0
+0000:00:1f.3  8086:9d71  snd_hda_intel  D3hot/auto/suspended -> D3hot/auto/suspended  300128  0
+0000:00:1f.4  8086:9d23  i801_smbus  D0/auto/suspended -> D0/auto/suspended  300129  0
+0000:01:00.0  106b:2003  nvme  D0/on/active -> D0/on/active  0  300129
+0000:02:00.0  14e4:43a3  brcmfmac  D0/on/active -> D0/on/active  0  300128
+0000:03:00.0  14e4:1570  facetimehd  D0/on/active -> D0/on/active  0  300128
+Camera   D0/on/active -> D0/on/active   suspended 0 ms
+Intel PMC ltr at start
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x88468846 Non-Snoop(ns): 71680 Snoop(ns): 71680 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x883c883c Non-Snoop(ns): 61440 Snoop(ns): 61440 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7c3e1f Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC ltr at end
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x90049004 Non-Snoop(ns): 4194304 Snoop(ns): 4194304 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x883c883c Non-Snoop(ns): 61440 Snoop(ns): 61440 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7c3e1f Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC gating at start
+PMC0:PCH IP: 0 - PMC State: On
+PMC0:PCH IP: 1 - OPI-DMI State: On
+PMC0:PCH IP: 2 - SPI / eSPI State: On
+PMC0:PCH IP: 3 - XHCI State: On
+PMC0:PCH IP: 4 - SPA State: Off
+PMC0:PCH IP: 5 - SPB State: Off
+PMC0:PCH IP: 6 - SPC State: On
+PMC0:PCH IP: 7 - GBE State: Off
+PMC0:PCH IP: 8 - SATA State: Off
+PMC0:PCH IP: 9 - HDA-PGD0 State: Off
+PMC0:PCH IP: 10 - HDA-PGD1 State: Off
+PMC0:PCH IP: 11 - HDA-PGD2 State: Off
+PMC0:PCH IP: 12 - HDA-PGD3 State: Off
+PMC0:PCH IP: 13 - RSVD State: Off
+PMC0:PCH IP: 14 - LPSS State: On
+PMC0:PCH IP: 15 - LPC State: Off
+PMC0:PCH IP: 16 - SMB State: Off
+PMC0:PCH IP: 17 - ISH State: Off
+PMC0:PCH IP: 18 - P2SB State: Off
+PMC0:PCH IP: 19 - DFX State: Off
+PMC0:PCH IP: 20 - SCC State: Off
+PMC0:PCH IP: 21 - RSVD State: Off
+PMC0:PCH IP: 22 - FUSE State: On
+PMC0:PCH IP: 23 - CAMERA State: Off
+PMC0:PCH IP: 24 - RSVD State: Off
+PMC0:PCH IP: 25 - USB3-OTG State: Off
+PMC0:PCH IP: 26 - EXI State: Off
+PMC0:PCH IP: 27 - CSE State: Off
+PMC0:PCH IP: 28 - CSME_KVM State: Off
+PMC0:PCH IP: 29 - CSME_PMT State: Off
+PMC0:PCH IP: 30 - CSME_CLINK State: Off
+PMC0:PCH IP: 31 - CSME_PTIO State: Off
+PMC0:PCH IP: 32 - CSME_USBR State: Off
+PMC0:PCH IP: 33 - CSME_SUSRAM State: Off
+PMC0:PCH IP: 34 - CSME_SMT State: Off
+PMC0:PCH IP: 35 - RSVD State: Off
+PMC0:PCH IP: 36 - CSME_SMS2 State: Off
+PMC0:PCH IP: 37 - CSME_SMS1 State: Off
+PMC0:PCH IP: 38 - CSME_RTC State: Off
+PMC0:PCH IP: 39 - CSME_PSF State: Off
+Intel PMC gating at end
+unchanged
+Display counts {'DC5': '15', 'DC6': '0'} -> {'DC5': '128', 'DC6': '0'}   entries {'DC5': 113, 'DC6': 0}   includes settling and any screen transitions.
+  1112.1s  D Screen off, camera auto. Settling for 60s, then 5 minutes.
+Timed interval
+Elapsed_s   eDP   W   camera   bridge   SOUTHPORT_C   GPU_runtime
+5.00   Off   0.785460   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+10.00   Off   0.776910   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+15.00   Off   0.809872   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+20.00   Off   0.934058   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+25.00   Off   0.801511   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+30.00   Off   0.793344   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+35.00   Off   1.272964   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+40.00   Off   0.942210   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+45.00   Off   0.917970   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+50.00   Off   0.801802   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+55.00   Off   0.785270   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+60.00   Off   0.934058   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+D minute 1   0.880 W battery   0.114 W package   camera/port suspended 100.00%/100.00%   PC2 4.3870%  PC3 0.0828%  PC6 14.8976%  PC7 0.0536%  PC8 0.8428%  PC9 0.1112%  PC10 75.9770%
+65.00   Off   1.428288   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+70.00   Off   1.411263   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+75.00   Off   1.419516   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+80.00   Off   1.428115   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+85.00   Off   0.784700   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+90.00   Off   1.469568   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+95.00   Off   0.784890   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+100.00   Off   1.115370   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+105.00   Off   1.040130   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+110.00   Off   0.776440   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+115.00   Off   0.917082   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+120.00   Off   0.867405   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+D minute 2   1.120 W battery   0.133 W package   camera/port suspended 100.00%/100.00%   PC2 3.8475%  PC3 0.0805%  PC6 36.6670%  PC7 0.3225%  PC8 0.6207%  PC9 0.1400%  PC10 54.6160%
+125.00   Off   0.950130   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+130.00   Off   0.834462   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+135.00   Off   0.966888   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+140.00   Off   1.032875   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+145.00   Off   1.411605   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+150.00   Off   0.884355   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+155.00   Off   0.925456   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+160.00   Off   1.164942   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+165.00   Off   0.785080   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+170.00   Off   1.263627   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+175.00   Off   0.776816   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+180.00   Off   0.818433   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+D minute 3   0.985 W battery   0.114 W package   camera/port suspended 100.00%/100.00%   PC2 4.4395%  PC3 0.0827%  PC6 10.8530%  PC7 0.4111%  PC8 0.8615%  PC9 0.3457%  PC10 79.2265%
+185.00   Off   0.867720   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+190.00   Off   0.908820   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+195.00   Off   1.651000   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+200.00   Off   0.850883   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+205.00   Off   0.801220   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+210.00   Off   1.411947   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+215.00   Off   1.592636   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   suspended
+220.00   Off   0.809578   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+225.00   Off   0.809480   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+230.00   Off   1.139880   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+235.00   Off   0.785080   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+240.00   Off   1.140018   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+D minute 4   1.064 W battery   0.122 W package   camera/port suspended 100.00%/100.00%   PC2 4.1208%  PC3 0.0910%  PC6 23.6212%  PC7 0.4115%  PC8 0.7936%  PC9 0.1348%  PC10 67.1432%
+245.00   Off   1.189440   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+250.00   Off   1.313499   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+255.00   Off   1.090452   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+260.00   Off   0.908600   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+265.00   Off   1.478361   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+270.00   Off   0.884141   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+275.00   Off   1.585728   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+280.00   Off   1.222776   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+285.00   Off   0.884034   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+290.00   Off   1.313181   D3hot/auto/suspended   D3hot/auto/suspended   0x883c883c   active
+295.00   Off   0.884355   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   active
+300.00   Off   0.892620   D3hot/auto/suspended   D3hot/auto/suspended   0x90039003   suspended
+D minute 5   1.137 W battery   0.115 W package   camera/port suspended 100.00%/100.00%   PC2 4.1929%  PC3 0.0878%  PC6 17.3608%  PC7 0.0170%  PC8 0.7512%  PC9 0.1182%  PC10 73.8371%
+D   1.037 W battery   0.119 W package   camera/port suspended 100.00%/100.00%   PC2 4.1976%  PC3 0.0850%  PC6 20.6778%  PC7 0.2431%  PC8 0.7740%  PC9 0.1699%  PC10 70.1621%
+Duration 300.093s   package deltas in us {2: 12596728, 3: 254957, 6: 62052643, 7: 729482, 8: 2322742, 9: 510007, 10: 210551797}
+SOUTHPORT_C counts every 5s   {'0x90039003': 51, '0x883c883c': 9}
+CPU idle requests   CPU  state  name  entries  time_us  disabled  latency_us  target_us
+cpu0  state0  POLL  23  980  0  0  0
+cpu0  state1  C1  715  120073  0  2  2
+cpu0  state2  C1E  1959  129958  0  10  20
+cpu0  state3  C3  2129  305628  0  70  100
+cpu0  state4  C6  7195  3533051  0  85  200
+cpu0  state5  C7s  0  0  0  124  800
+cpu0  state6  C8  2877  2420263  0  200  800
+cpu0  state7  C9  68  534983  0  480  5000
+cpu0  state8  C10  10310  289418902  0  890  5000
+cpu1  state0  POLL  4  185  0  0  0
+cpu1  state1  C1  286  11160  0  2  2
+cpu1  state2  C1E  479  25453  0  10  20
+cpu1  state3  C3  275  37594  0  70  100
+cpu1  state4  C6  3443  2031359  0  85  200
+cpu1  state5  C7s  0  0  0  124  800
+cpu1  state6  C8  1537  1523439  0  200  800
+cpu1  state7  C9  27  145720  0  480  5000
+cpu1  state8  C10  10351  294724276  0  890  5000
+cpu2  state0  POLL  6  264  0  0  0
+cpu2  state1  C1  174  5577  0  2  2
+cpu2  state2  C1E  293  15560  0  10  20
+cpu2  state3  C3  234  25933  0  70  100
+cpu2  state4  C6  2701  1893079  0  85  200
+cpu2  state5  C7s  0  0  0  124  800
+cpu2  state6  C8  1786  1830717  0  200  800
+cpu2  state7  C9  24  70314  0  480  5000
+cpu2  state8  C10  8398  294271677  0  890  5000
+cpu3  state0  POLL  11  515  0  0  0
+cpu3  state1  C1  355  15341  0  2  2
+cpu3  state2  C1E  567  27354  0  10  20
+cpu3  state3  C3  290  33022  0  70  100
+cpu3  state4  C6  3673  2357314  0  85  200
+cpu3  state5  C7s  0  0  0  124  800
+cpu3  state6  C8  1759  1837237  0  200  800
+cpu3  state7  C9  28  128879  0  480  5000
+cpu3  state8  C10  9174  293832913  0  890  5000
+Idle entries C8/C9/C10   cpu0 2877/68/10310   cpu1 1537/27/10351   cpu2 1786/24/8398   cpu3 1759/28/9174
+CPU online   0-3 -> 0-3   per-CPU QoS us   {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'} -> {'cpu0': '0', 'cpu1': '0', 'cpu2': '0', 'cpu3': '0'}
+PCI address  vendor:device  driver  state/control/runtime start -> end  suspended_ms  active_ms
+0000:00:00.0  8086:590c  skl_uncore  D0/auto/active -> D0/auto/active  0  300130
+0000:00:02.0  8086:591e  i915  D0/auto/active -> D3hot/auto/suspended  134827  165304
+0000:00:14.0  8086:9d2f  xhci_hcd  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:15.0  8086:9d60  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:15.2  8086:9d62  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:16.0  8086:9d3a  mei_me  D0/auto/suspended -> D0/auto/suspended  300130  0
+0000:00:19.0  8086:9d66  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:1c.0  8086:9d10  pcieport  D0/auto/active -> D0/auto/active  0  300130
+0000:00:1d.0  8086:9d18  pcieport  D0/auto/active -> D0/auto/active  0  300130
+0000:00:1d.1  8086:9d19  pcieport  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+Camera port   D3hot/auto/suspended -> D3hot/auto/suspended   suspended 300130 ms
+0000:00:1e.0  8086:9d27  intel-lpss  D0/auto/active -> D0/auto/active  0  300130
+0000:00:1e.3  8086:9d2a  intel-lpss  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:1f.0  8086:9d4b  unbound  D0/auto/suspended -> D0/auto/suspended  300130  0
+0000:00:1f.2  8086:9d21  unbound  D0/auto/suspended -> D0/auto/suspended  300130  0
+0000:00:1f.3  8086:9d71  snd_hda_intel  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+0000:00:1f.4  8086:9d23  i801_smbus  D0/auto/suspended -> D0/auto/suspended  300130  0
+0000:01:00.0  106b:2003  nvme  D0/on/active -> D0/on/active  0  300130
+0000:02:00.0  14e4:43a3  brcmfmac  D0/on/active -> D0/on/active  0  300130
+0000:03:00.0  14e4:1570  facetimehd  D3hot/auto/suspended -> D3hot/auto/suspended  300130  0
+Camera   D3hot/auto/suspended -> D3hot/auto/suspended   suspended 300130 ms
+Intel PMC ltr at start
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x88468846 Non-Snoop(ns): 71680 Snoop(ns): 71680 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x90039003 Non-Snoop(ns): 3145728 Snoop(ns): 3145728 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x904824 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC ltr at end
+0 PMC0:SOUTHPORT_A LTR: RAW: 0x90049004 Non-Snoop(ns): 4194304 Snoop(ns): 4194304 LTR_IGNORE: 0
+1 PMC0:SOUTHPORT_B LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+2 PMC0:SATA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+3 PMC0:GIGABIT_ETHERNET LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+4 PMC0:XHCI LTR: RAW: 0x13ff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+5 PMC0:Reserved LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+6 PMC0:ME LTR: RAW: 0xc000c00 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+7 PMC0:EVA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+8 PMC0:SOUTHPORT_C LTR: RAW: 0x90039003 Non-Snoop(ns): 3145728 Snoop(ns): 3145728 LTR_IGNORE: 0
+9 PMC0:HD_AUDIO LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+10 PMC0:LPSS LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+11 PMC0:SOUTHPORT_D LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+12 PMC0:SOUTHPORT_E LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+13 PMC0:CAMERA LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+14 PMC0:ESPI LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+15 PMC0:SCC LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+16 PMC0:ISH LTR: RAW: 0x0 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+17 PMC0:CURRENT_PLATFORM LTR: RAW: 0x40201 Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+18 PMC0:AGGREGATED_SYSTEM LTR: RAW: 0x7ffffff Non-Snoop(ns): 0 Snoop(ns): 0 LTR_IGNORE: 0
+Intel PMC gating at start
+PMC0:PCH IP: 0 - PMC State: On
+PMC0:PCH IP: 1 - OPI-DMI State: On
+PMC0:PCH IP: 2 - SPI / eSPI State: On
+PMC0:PCH IP: 3 - XHCI State: On
+PMC0:PCH IP: 4 - SPA State: Off
+PMC0:PCH IP: 5 - SPB State: Off
+PMC0:PCH IP: 6 - SPC State: On
+PMC0:PCH IP: 7 - GBE State: Off
+PMC0:PCH IP: 8 - SATA State: Off
+PMC0:PCH IP: 9 - HDA-PGD0 State: Off
+PMC0:PCH IP: 10 - HDA-PGD1 State: Off
+PMC0:PCH IP: 11 - HDA-PGD2 State: Off
+PMC0:PCH IP: 12 - HDA-PGD3 State: Off
+PMC0:PCH IP: 13 - RSVD State: Off
+PMC0:PCH IP: 14 - LPSS State: On
+PMC0:PCH IP: 15 - LPC State: Off
+PMC0:PCH IP: 16 - SMB State: Off
+PMC0:PCH IP: 17 - ISH State: Off
+PMC0:PCH IP: 18 - P2SB State: Off
+PMC0:PCH IP: 19 - DFX State: Off
+PMC0:PCH IP: 20 - SCC State: Off
+PMC0:PCH IP: 21 - RSVD State: Off
+PMC0:PCH IP: 22 - FUSE State: On
+PMC0:PCH IP: 23 - CAMERA State: Off
+PMC0:PCH IP: 24 - RSVD State: Off
+PMC0:PCH IP: 25 - USB3-OTG State: Off
+PMC0:PCH IP: 26 - EXI State: Off
+PMC0:PCH IP: 27 - CSE State: Off
+PMC0:PCH IP: 28 - CSME_KVM State: Off
+PMC0:PCH IP: 29 - CSME_PMT State: Off
+PMC0:PCH IP: 30 - CSME_CLINK State: Off
+PMC0:PCH IP: 31 - CSME_PTIO State: Off
+PMC0:PCH IP: 32 - CSME_USBR State: Off
+PMC0:PCH IP: 33 - CSME_SUSRAM State: Off
+PMC0:PCH IP: 34 - CSME_SMT State: Off
+PMC0:PCH IP: 35 - RSVD State: Off
+PMC0:PCH IP: 36 - CSME_SMS2 State: Off
+PMC0:PCH IP: 37 - CSME_SMS1 State: Off
+PMC0:PCH IP: 38 - CSME_RTC State: Off
+PMC0:PCH IP: 39 - CSME_PSF State: Off
+Intel PMC gating at end
+unchanged
+Display counts {'DC5': '128', 'DC6': '0'} -> {'DC5': '10804', 'DC6': '10583'}   entries {'DC5': 10676, 'DC6': 10583}   includes settling and any screen transitions.
+
+Four conditions with the same experimental driver
+A   3.157 W battery   0.338 W package   camera/port suspended 0.00%/0.00%   PC2 11.1777%  PC3 0.1070%  PC6 5.3213%  PC7 79.9522%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+  SOUTHPORT_C {'0x883c883c': 60}   display entries {'DC5': 0, 'DC6': 0}   runtime target met
+B   3.127 W battery   0.345 W package   camera/port suspended 100.00%/100.00%   PC2 14.0150%  PC3 0.0868%  PC6 1.5450%  PC7 18.6981%  PC8 62.3330%  PC9 0.0000%  PC10 0.0000%
+  SOUTHPORT_C {'0x90039003': 48, '0x883c883c': 12}   display entries {'DC5': 0, 'DC6': 0}   runtime target met
+C   1.124 W battery   0.181 W package   camera/port suspended 0.00%/0.00%   PC2 2.5759%  PC3 0.0928%  PC6 92.1932%  PC7 0.8951%  PC8 0.0000%  PC9 0.0000%  PC10 0.0000%
+  SOUTHPORT_C {'0x883c883c': 60}   display entries {'DC5': 113, 'DC6': 0}   runtime target met
+D   1.037 W battery   0.119 W package   camera/port suspended 100.00%/100.00%   PC2 4.1976%  PC3 0.0850%  PC6 20.6778%  PC7 0.2431%  PC8 0.7740%  PC9 0.1699%  PC10 70.1621%
+  SOUTHPORT_C {'0x90039003': 51, '0x883c883c': 9}   display entries {'DC5': 10676, 'DC6': 10583}   runtime target met
+Screen On   auto minus on   -0.029 W battery   +0.006 W package   PC8 +62.33 percentage points
+Screen Off   auto minus on   -0.087 W battery   -0.062 W package   PC8 +0.77 percentage points
+Negative watts mean lower power on auto. One run per condition. Check the minute readings.
+  1477.5s  Known S2 PLL message with installed driver during restoration. Check camera after the run.
+DISPLAY   VERIFIED   internal screen on and brightness unchanged
+
+RUN STATUS  COMPLETE
+RESTORATION  VERIFIED   original driver, camera and bridge policies, binding and video node
+TEMPORARY FILES  Removed
