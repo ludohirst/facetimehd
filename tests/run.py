@@ -49,7 +49,7 @@ def prepare(work):
         section(video, "fthd_find_buffer")
         + section(video, "fthd_complete_buffer", "fthd_buffer_queue")
         + section(video, "fthd_buffer_return_handler", "fthd_stop_streaming")
-        + section(drv, "fthd_camera_get")
+        + section(drv, "fthd_camera_ready", "fthd_camera_get")
         + section(video, "fthd_v4l2_open", "fthd_v4l2_release")
     )
     # Include the actual callback registration so an eager resume regression
@@ -63,6 +63,8 @@ def prepare(work):
         + section(drv, "fthd_stop_firmware")
         + section(drv, "fthd_firmware_start", "fthd_camera_get")
         + section(drv, "fthd_runtime_suspend", "fthd_pm_ops")
+        + section(video, "fthd_buffer_queue_setup")
+        + section(video, "fthd_s_ctrl")
         + section(video, "fthd_v4l2_open", "fthd_v4l2_release")
         + section(video, "fthd_v4l2_unregister")
     )

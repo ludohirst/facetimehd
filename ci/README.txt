@@ -16,7 +16,9 @@ fails, then closes the handle, reopens the camera and captures frames.
 The driver decides when to restart the ISP. Hardware startup is simulated.
 
 power.c checks ring ownership, firmware faults, interrupts, PM references
-and disconnect using models of Linux 5.4, 6.8 and 7.3. If driver functions
+and disconnect using models of Linux 5.4, 6.8 and 7.3. System sleep tests
+keep files open across suspend and check deferred startup on the original
+handles, rejected queues and recovery from failures. If driver functions
 move, check the source ranges in tests/run.py. CI runs these tests before
 building the modules and experimental RPMs.
 
@@ -43,9 +45,9 @@ release, PCI ID and firmware declaration. Nothing is installed or loaded.
 
 Experimental Fedora 45 akmod
 
-Download facetimehd-pm-fedora45-x86_64 from a successful runtime-pm-dev or
-runtime-pm-ci push and unpack it in an empty directory. See series.txt for
-the driver revisions under review. Or build it from a clean checkout.
+Download facetimehd-pm-fedora45-x86_64 from a successful runtime-pm-dev,
+runtime-pm-ci or runtime-pm-sleep push and unpack it in an empty directory.
+See series.txt for the driver revisions or build from a clean checkout.
 
     podman build --target akmod -f ci/Dockerfile \
         --build-arg "SNAPSHOT=$(git log -1 --format=%ct.git%h --abbrev=12)" \

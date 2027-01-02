@@ -31,6 +31,11 @@ first revision remains on runtime-pm-patches at bb2dbcc.
 runtime-pm-ci adds the regression tests, kernel builds and Fedora packaging
 to the driver at 90e1648. See ci/README.txt for the build and test commands.
 
+runtime-pm-sleep builds on runtime-pm-ci at 2d97ba0. System suspend can
+retain idle video handles with no buffers. The first hardware operation
+after wake starts the ISP. Release all buffers before closing the lid.
+Paused streams with allocated buffers and active captures still block sleep.
+
 Hardware results from the earlier build a3f68ae
 
 MacBook10,1, Broadcom 14e4:1570, Fedora 45, Linux 7.3.11-300.fc45.x86_64.

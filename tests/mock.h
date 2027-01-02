@@ -44,7 +44,8 @@ struct sg_table;
 struct device {
 	struct fthd_private *drvdata;
 	int pmrefs, pmerr;
-	bool suspended;
+	bool suspended, forced, needs_resume;
+	int suspend_error, resume_error;
 };
 struct pci_dev { struct device dev; bool master; };
 #define pci_clear_master(p) ((p)->master = false)
@@ -91,18 +92,27 @@ enum vb2_buffer_state { VB2_BUF_STATE_QUEUED, VB2_BUF_STATE_DONE, VB2_BUF_STATE_
 struct vb2_queue {
 	struct fthd_private *drv_priv;
 	void *owner;
-	bool start_streaming_called, streaming, error;
+	bool start_streaming_called, streaming, error, fileio;
+	unsigned int num_buffers, max_num_buffers;
+	struct vb2_buffer **bufs;
 	int owned_by_drv_count;
 };
 struct vb2_buffer {
 	struct vb2_queue *vb2_queue;
 	u64 timestamp;
 	int index;
+	unsigned int size;
 	bool owned;
 };
 struct vb2_v4l2_buffer { struct vb2_buffer vb2_buf; unsigned int sequence, field; };
 #define V4L2_FIELD_NONE 1
 #define vb2_get_drv_priv(q) ((q)->drv_priv)
+#define vb2_is_busy(q) ((q)->num_buffers != 0)
+#define vb2_is_streaming(q) ((q)->streaming)
+#define vb2_fileio_is_active(q) ((q)->fileio)
+#define vb2_get_num_buffers(q) ((q)->num_buffers)
+#define vb2_get_buffer(q, i) ((q)->bufs[i])
+#define vb2_plane_size(vb, i) ((vb)->size)
 #define to_vb2_v4l2_buffer(vb) container_of(vb, struct vb2_v4l2_buffer, vb2_buf)
 #define vb2_queue_error(q) ((q)->error = true)
 

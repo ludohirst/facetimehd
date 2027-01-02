@@ -83,6 +83,8 @@ struct fthd_private {
 	u64 buffer_tag;
 	bool stream_live;
 	atomic_t users;
+	bool system_suspending;	/* Allow idle handles only in the suspend callback */
+	bool sleep_idle;	/* Retained handles need a fresh ISP on first use */
 	/* lock for synchronizing with irq/workqueue */
 	spinlock_t io_lock;
 	bool irq_enabled;
@@ -157,6 +159,7 @@ struct fthd_private {
 };
 
 void fthd_camera_abort(struct fthd_private *dev_priv);
+int fthd_camera_ready(struct fthd_private *dev_priv);
 int fthd_camera_get(struct fthd_private *dev_priv);
 
 #endif

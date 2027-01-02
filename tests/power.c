@@ -23,9 +23,11 @@ static void setup(void)
 	camera = (struct fthd_private){
 		.pdev = &controller,
 		.vb2_queue_lock.held = 1,
+		.vb2_queue.drv_priv = &camera,
 		.s2_mem_len = sizeof(sram),
 		.frame_rate = 30 * 256,
-		.fmt.fmt = { .width = 848, .height = 588, .pixelformat = V4L2_PIX_FMT_YUYV },
+		.fmt.fmt = { .width = 848, .height = 588, .pixelformat = V4L2_PIX_FMT_YUYV,
+			     .sizeimage = 848 * 588 * 2 },
 	};
 	INIT_LIST_HEAD(&camera.deferred_cmds);
 	INIT_LIST_HEAD(&camera.shared_allocs);
@@ -36,16 +38,22 @@ static void check_active(void)
 {
 	assert(camera.hw_active && camera.irq_enabled && controller.master);
 	assert(camera.set_file && live == 1 && list_empty(&camera.deferred_cmds));
-	assert(!camera.vb2_queue.error);
+	assert(!camera.vb2_queue.error && !camera.sleep_idle);
+}
+
+static void check_powered_down(void)
+{
+	assert(!camera.hw_active && !camera.isp_started && !camera.irq_enabled);
+	assert(!controller.master);
+	assert(!camera.io_lock && !camera.buffer_lock.held);
+	assert(!camera.set_file && !live && allocs == reclaimed);
+	assert(list_empty(&camera.deferred_cmds) && list_empty(&camera.shared_allocs));
 }
 
 static void check_off(void)
 {
-	assert(!camera.hw_active && !camera.isp_started && !camera.irq_enabled);
-	assert(!controller.master && !controller.dev.pmrefs && !camera.users);
-	assert(!camera.io_lock && !camera.buffer_lock.held);
-	assert(!camera.set_file && !live && allocs == reclaimed);
-	assert(list_empty(&camera.deferred_cmds) && list_empty(&camera.shared_allocs));
+	check_powered_down();
+	assert(!controller.dev.pmrefs && !camera.users && !camera.sleep_idle);
 }
 
 static void start(void)
@@ -367,13 +375,219 @@ static void test_boot(void)
 	}
 }
 
+static void start_video_node(void)
+{
+	start();
+	camera.v4l2_dev.dev = &controller.dev;
+	mutex_unlock(&camera.vb2_queue_lock);
+}
+
+static void sleep_cycle(int suspend_ret, int resume_ret)
+{
+	struct device *dev = &controller.dev;
+	int users = camera.users, starts = upcount;
+
+	assert(dev->pmrefs == users);
+	dev->pmrefs++; /* System PM holds a reference from prepare to complete. */
+	assert(fthd_pm_ops.suspend(dev) == suspend_ret);
+	assert(!camera.system_suspending && !camera.vb2_queue_lock.held);
+	if (!suspend_ret) {
+		assert(dev->forced && camera.sleep_idle == !!users);
+		check_powered_down();
+		assert(fthd_pm_ops.resume(dev) == resume_ret);
+		assert(camera.sleep_idle == (users && !resume_ret));
+		assert(dev->suspended == (!users || resume_ret));
+		check_powered_down();
+	}
+	dev->pmrefs--;
+	assert(!dev->forced && !dev->needs_resume && !camera.vb2_queue_lock.held);
+	assert(camera.users == users && dev->pmrefs == users && upcount == starts);
+}
+
+static int setup_buffers_on_handle(void)
+{
+	unsigned int count = 2, planes = 0, size = 0;
+	struct device *allocator = NULL;
+	int ret;
+
+	assert(camera.users && controller.dev.pmrefs == camera.users);
+	mutex_lock(&camera.vb2_queue_lock);
+	ret = fthd_buffer_queue_setup(&camera.vb2_queue, &count, &planes, &size, &allocator);
+	mutex_unlock(&camera.vb2_queue_lock);
+	if (!ret) {
+		assert(planes == 1 && count == 2 && size == camera.fmt.fmt.sizeimage);
+		assert(allocator == &controller.dev);
+	}
+	assert(controller.dev.pmrefs == camera.users);
+	return ret;
+}
+
+static int set_brightness(void)
+{
+	struct v4l2_ctrl ctrl = {
+		.handler = &camera.v4l2_ctrl_handler, .id = V4L2_CID_BRIGHTNESS, .val = 123,
+	};
+	int ret;
+
+	assert(controller.dev.pmrefs == camera.users);
+	mutex_lock(&camera.vb2_queue_lock);
+	ret = fthd_s_ctrl(&ctrl);
+	mutex_unlock(&camera.vb2_queue_lock);
+	assert(controller.dev.pmrefs == camera.users);
+	return ret;
+}
+
+static void test_system_sleep(void)
+{
+	struct file first = { .priv = &camera }, second = { .priv = &camera };
+	int starts;
+
+	start_video_node();
+	sleep_cycle(0, 0);
+	sleep_cycle(0, 0);
+	check_off();
+	assert(!fthd_v4l2_open(&first));
+	starts = upcount;
+	sleep_cycle(0, 0);
+	sleep_cycle(0, 0);
+	assert(fthd_pm_ops.runtime_suspend(&controller.dev) == -EBUSY);
+	assert(first.open && !setup_buffers_on_handle());
+	check_active();
+	assert(!set_brightness() && upcount == starts + 1);
+
+	assert(!fthd_v4l2_open(&second));
+	assert(camera.users == 2 && controller.dev.pmrefs == 2);
+	sleep_cycle(0, 0);
+	sleep_cycle(0, 0);
+	assert(!fthd_v4l2_release(&first) && camera.sleep_idle);
+	assert(second.open && !set_brightness());
+	check_active();
+	assert(!setup_buffers_on_handle() && upcount == starts + 2);
+
+	/* An open on a different file may be the first hardware access. */
+	sleep_cycle(0, 0);
+	assert(!fthd_v4l2_open(&first) && upcount == starts + 3);
+	check_active();
+	sleep_cycle(0, 0);
+	assert(!fthd_v4l2_release(&first) && !fthd_v4l2_release(&second));
+	assert(upcount == starts + 3);
+	check_off();
+}
+
+static void test_sleep_busy(void)
+{
+	struct file file = { .priv = &camera };
+	struct vb2_queue *q = &camera.vb2_queue;
+	struct vb2_buffer vb = { .vb2_queue = q };
+	struct h2t_buf_ctx *ctx = &camera.h2t_bufs[FTHD_BUFFERS - 1];
+	int before;
+
+	start_video_node();
+	assert(!fthd_v4l2_open(&file));
+	before = posted;
+	assert(fthd_pm_ops.freeze(&controller.dev) == -EBUSY);
+	assert(fthd_pm_ops.poweroff(&controller.dev) == -EBUSY);
+	q->num_buffers = 2;
+	sleep_cycle(-EBUSY, 0);
+	assert(q->num_buffers == 2);
+	q->num_buffers = 0;
+	q->streaming = true;
+	sleep_cycle(-EBUSY, 0);
+	q->streaming = false;
+	q->fileio = true;
+	sleep_cycle(-EBUSY, 0);
+	q->fileio = false;
+	q->error = true;
+	sleep_cycle(-EBUSY, 0);
+	assert(q->error);
+	q->error = false;
+
+	/* Check each driver-side guard independently of vb2's bookkeeping. */
+	camera.stream_live = true;
+	sleep_cycle(-EBUSY, 0);
+	camera.stream_live = false;
+	list_add(&ctx->pending, &camera.pending_frames);
+	sleep_cycle(-EBUSY, 0);
+	list_del(&ctx->pending);
+	ctx->vb = &vb;
+	sleep_cycle(-EBUSY, 0);
+	assert(ctx->vb == &vb);
+	ctx->vb = NULL;
+	assert(file.open && posted == before && !camera.buffer_lock.held);
+	check_active();
+
+	fthd_camera_abort(&camera);
+	sleep_cycle(-EBUSY, 0);
+	assert(set_brightness() == -EIO && setup_buffers_on_handle() == -EIO);
+	assert(!fthd_v4l2_release(&file));
+	finish();
+}
+
+static void test_sleep_failures(void)
+{
+	struct file first = { .priv = &camera }, second = { .priv = &camera };
+	struct device *dev = &controller.dev;
+	int starts;
+
+	start_video_node();
+	assert(set_brightness() == -ENODEV);
+	assert(!fthd_v4l2_open(&first));
+	dev->suspend_error = -EIO;
+	sleep_cycle(-EIO, 0);
+	dev->suspend_error = 0;
+	check_active();
+	assert(fthd_pm_ops.runtime_suspend(dev) == -EBUSY);
+
+	/* A failed deferred boot may be retried without closing the original fd. */
+	sleep_cycle(0, 0);
+	init_fault = FAIL_ISP;
+	assert(set_brightness() == -EIO);
+	init_fault = INIT_OK;
+	check_powered_down();
+	assert(camera.sleep_idle && first.open);
+	sleep_cycle(0, 0);
+	target = CISP_CMD_START;
+	mode = DROP;
+	assert(setup_buffers_on_handle() == -ETIMEDOUT);
+	assert(fthd_v4l2_open(&second) == -ETIMEDOUT);
+	assert(camera.sleep_idle && !second.open && camera.users == 1 && dev->pmrefs == 1);
+	check_powered_down();
+	mode = PASS;
+	assert(!setup_buffers_on_handle());
+	check_active();
+
+	/* Firmware rejects a control after a successful deferred boot. */
+	sleep_cycle(0, 0);
+	mode = REJECT;
+	target = CISP_CMD_CH_SCALER_BRIGHTNESS_SET;
+	assert(set_brightness() == -EIO);
+	check_active();
+	mode = PASS;
+	assert(!set_brightness());
+
+	/* Failed PCI resume requires a fresh open, even after another sleep attempt. */
+	starts = upcount;
+	dev->resume_error = -EIO;
+	sleep_cycle(0, -EIO);
+	dev->resume_error = 0;
+	sleep_cycle(-EBUSY, 0);
+	assert(set_brightness() == -EIO && setup_buffers_on_handle() == -EIO);
+	assert(fthd_v4l2_open(&second) == -EIO && !second.open && upcount == starts);
+	assert(!fthd_v4l2_release(&first));
+	check_off();
+	assert(!fthd_v4l2_open(&second) && upcount == starts + 1);
+	check_active();
+	sleep_cycle(0, 0);
+	fthd_v4l2_unregister(&camera);
+	assert(set_brightness() == -ENODEV && !fthd_v4l2_release(&second));
+	check_off();
+}
+
 static void test_disconnect(void)
 {
 	struct file first = { .priv = &camera }, second = { .priv = &camera };
 
-	start();
-	camera.v4l2_dev.dev = &controller.dev;
-	mutex_unlock(&camera.vb2_queue_lock);
+	start_video_node();
 	assert(!fthd_v4l2_open(&first) && !fthd_v4l2_open(&second));
 	assert(camera.users == 2 && controller.dev.pmrefs == 2);
 	assert(!fthd_v4l2_release(&first));
@@ -442,6 +656,10 @@ int main(void)
 		test_recovery(IRQ_LOSS, -EIO, dbg);
 	}
 	test_boot();
+	test_system_sleep();
+	test_sleep_busy();
+	test_sleep_failures();
+	puts("PASS idle handles across system sleep, busy refusal and deferred boot recovery");
 	test_disconnect();
 	test_cycles();
 	printf("PASS ring, sensor, command, IRQ and PM recovery, %d allocations reclaimed\n",

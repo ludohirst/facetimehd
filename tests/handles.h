@@ -6,7 +6,7 @@ struct file { struct fthd_private *priv; bool open; };
 #define video_drvdata(file) ((file)->priv)
 #define mutex_lock_interruptible(m) ({ mutex_lock(m); 0; })
 #define atomic_inc(n) (++*(n))
-#define atomic_dec(n) (--*(n))
+#define atomic_dec_and_test(n) (--*(n) == 0)
 #define vb2_queue_release(q) ((q)->error = false)
 #define pm_runtime_mark_last_busy(d) assert((d)->pmrefs > 0)
 #define pm_runtime_put_autosuspend pm_runtime_put_noidle

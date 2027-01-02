@@ -571,10 +571,32 @@ static void fthd_hw_down(struct fthd_private *dev_priv)
 	fthd_hw_release(dev_priv);
 }
 
-/* PCI restores D0 on resume. Start the ISP here so a failed firmware boot
- * fails this open without latching a runtime PM error on older kernels.
- * A stalled ISP must also be restarted when autosuspend is disabled.
+/* The caller already owns a PM reference. PCI restores D0, but the ISP
+ * stays off until the first hardware access, including on a retained fd.
  */
+int fthd_camera_ready(struct fthd_private *dev_priv)
+{
+	int ret;
+
+	lockdep_assert_held(&dev_priv->vb2_queue_lock);
+	if (dev_priv->hw_active && READ_ONCE(dev_priv->irq_enabled))
+		return 0;
+
+	if (atomic_read(&dev_priv->users)) {
+		/* Never reset a stalled transport under live buffers. */
+		if (!dev_priv->sleep_idle || dev_priv->hw_active)
+			return -EIO;
+	} else {
+		fthd_hw_down(dev_priv);
+		if (dev_priv->vb2_queue.error)
+			vb2_queue_release(&dev_priv->vb2_queue);
+	}
+	ret = fthd_hw_up(dev_priv);
+	if (!ret)
+		dev_priv->sleep_idle = false;
+	return ret;
+}
+
 int fthd_camera_get(struct fthd_private *dev_priv)
 {
 	struct device *dev = &dev_priv->pdev->dev;
@@ -585,17 +607,7 @@ int fthd_camera_get(struct fthd_private *dev_priv)
 	if (ret < 0)
 		return ret;
 
-	if (dev_priv->hw_active && READ_ONCE(dev_priv->irq_enabled))
-		return 0;
-
-	if (atomic_read(&dev_priv->users)) {
-		ret = -EIO;
-	} else {
-		fthd_hw_down(dev_priv);
-		if (dev_priv->vb2_queue.error)
-			vb2_queue_release(&dev_priv->vb2_queue);
-		ret = fthd_hw_up(dev_priv);
-	}
+	ret = fthd_camera_ready(dev_priv);
 	if (ret) {
 		pm_runtime_mark_last_busy(dev);
 		pm_runtime_put_autosuspend(dev);
@@ -677,14 +689,10 @@ static int fthd_runtime_suspend(struct device *dev)
 	if (!dev_priv)
 		return 0;
 
-	/* Never tear the hardware down underneath an open V4L2 file: the handle
-	 * would point at freed state.  Runtime autosuspend only fires at
-	 * users==0, but a system-sleep transition can arrive while an app holds
-	 * the camera, so refuse it here as the old .suspend did. */
 	if (atomic_read(&dev_priv->users)) {
-		dev_warn(dev,
-			 "camera is in use; close video applications before suspend\n");
-		return -EBUSY;
+		if (!dev_priv->system_suspending)
+			return -EBUSY;
+		dev_priv->sleep_idle = true;
 	}
 
 	fthd_hw_down(dev_priv);
@@ -692,9 +700,75 @@ static int fthd_runtime_suspend(struct device *dev)
 	return 0;
 }
 
+#ifdef CONFIG_PM_SLEEP
+static bool fthd_handles_idle(struct fthd_private *dev_priv)
+{
+	struct vb2_queue *q = &dev_priv->vb2_queue;
+	bool idle;
+	int i;
+
+	lockdep_assert_held(&dev_priv->vb2_queue_lock);
+	/* QBUF installs ISP descriptors before STREAMON. They can survive
+	 * STREAMOFF until the buffers are released.
+	 */
+	if (vb2_is_busy(q) || vb2_is_streaming(q) || vb2_fileio_is_active(q) ||
+	    q->error)
+		return false;
+	if (!dev_priv->sleep_idle &&
+	    (!dev_priv->hw_active || !READ_ONCE(dev_priv->irq_enabled)))
+		return false;
+
+	mutex_lock(&dev_priv->buffer_lock);
+	idle = !dev_priv->stream_live && list_empty(&dev_priv->pending_frames);
+	for (i = 0; idle && i < FTHD_BUFFERS; i++)
+		idle = !dev_priv->h2t_bufs[i].vb;
+	mutex_unlock(&dev_priv->buffer_lock);
+	return idle;
+}
+
+static int fthd_suspend(struct device *dev)
+{
+	struct fthd_private *dev_priv = dev_get_drvdata(dev);
+	int ret;
+
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	if (atomic_read(&dev_priv->users) && !fthd_handles_idle(dev_priv)) {
+		dev_warn(dev, "camera is in use; close video applications before suspend\n");
+		ret = -EBUSY;
+		goto out;
+	}
+	dev_priv->system_suspending = true;
+	ret = pm_runtime_force_suspend(dev);
+	dev_priv->system_suspending = false;
+out:
+	mutex_unlock(&dev_priv->vb2_queue_lock);
+	return ret;
+}
+
+static int fthd_resume(struct device *dev)
+{
+	struct fthd_private *dev_priv = dev_get_drvdata(dev);
+	int ret;
+
+	mutex_lock(&dev_priv->vb2_queue_lock);
+	ret = pm_runtime_force_resume(dev);
+	/* A failed PCI resume must not allow an old fd to touch the device. */
+	if (ret)
+		dev_priv->sleep_idle = false;
+	mutex_unlock(&dev_priv->vb2_queue_lock);
+	return ret;
+}
+#endif
+
 static const struct dev_pm_ops fthd_pm_ops = {
-	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
-				pm_runtime_force_resume)
+#ifdef CONFIG_PM_SLEEP
+	.suspend = fthd_suspend,
+	.resume = fthd_resume,
+	.freeze = pm_runtime_force_suspend,
+	.thaw = pm_runtime_force_resume,
+	.poweroff = pm_runtime_force_suspend,
+	.restore = pm_runtime_force_resume,
+#endif
 	SET_RUNTIME_PM_OPS(fthd_runtime_suspend, NULL, NULL)
 };
 #endif /* CONFIG_PM */

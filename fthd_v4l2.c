@@ -138,7 +138,8 @@ static int fthd_buffer_queue_setup(
 #else
 	alloc_ctxs[0] = dev_priv->alloc_ctx;
 #endif
-	return 0;
+	/* This also covers the implicit queue created by read() or poll(). */
+	return fthd_camera_ready(dev_priv);
 }
 
 static struct h2t_buf_ctx *fthd_find_buffer(struct fthd_private *dev_priv,
@@ -483,7 +484,8 @@ static int fthd_v4l2_release(struct file *filp)
 	mutex_lock(&dev_priv->vb2_queue_lock);
 	if (dev_priv->v4l2_dev.dev) {
 		ret = _vb2_fop_release(filp, NULL);
-		atomic_dec(&dev_priv->users);
+		if (atomic_dec_and_test(&dev_priv->users))
+			dev_priv->sleep_idle = false;
 		pm_runtime_mark_last_busy(&dev_priv->pdev->dev);
 		pm_runtime_put_autosuspend(&dev_priv->pdev->dev);
 	} else {
@@ -879,8 +881,13 @@ static int fthd_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
 static int fthd_s_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct fthd_private *dev_priv = container_of(ctrl->handler, struct fthd_private, v4l2_ctrl_handler);
-	int ret = -EINVAL;
+	int ret;
 
+	if (!dev_priv->v4l2_dev.dev || !atomic_read(&dev_priv->users))
+		return -ENODEV;
+	ret = fthd_camera_ready(dev_priv);
+	if (ret)
+		return ret;
 	pr_info("id = %x, val = %d\n", ctrl->id, ctrl->val);
 
 	switch(ctrl->id) {
@@ -910,7 +917,7 @@ static int fthd_s_ctrl(struct v4l2_ctrl *ctrl)
 			dev_priv->exposure_auto_priority = ctrl->val;
 		break;
 	default:
-		break;
+		return -EINVAL;
 
 	}
 	pr_debug("ret = %d\n", ret);
@@ -1052,6 +1059,7 @@ void fthd_v4l2_unregister(struct fthd_private *dev_priv)
 	vb2_dma_sg_cleanup_ctx(dev_priv->alloc_ctx);
 #endif
 	users = atomic_xchg(&dev_priv->users, 0);
+	dev_priv->sleep_idle = false;
 	while (users--)
 		pm_runtime_put_noidle(&dev_priv->pdev->dev);
 	v4l2_device_unregister(&dev_priv->v4l2_dev);

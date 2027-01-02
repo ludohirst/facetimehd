@@ -4,6 +4,13 @@
 #define V4L2_PIX_FMT_YUYV 1
 #define V4L2_PIX_FMT_YVYU 2
 #define V4L2_PIX_FMT_NV16 3
+struct v4l2_ctrl { struct v4l2_ctrl_handler *handler; u32 id; int val; };
+enum {
+	V4L2_CID_CONTRAST, V4L2_CID_BRIGHTNESS, V4L2_CID_SATURATION, V4L2_CID_HUE,
+	V4L2_CID_AUTO_WHITE_BALANCE, V4L2_CID_EXPOSURE_AUTO, V4L2_CID_EXPOSURE_AUTO_PRIORITY,
+};
+#define PAGE_ALIGN(n) (((n) + 4095UL) & ~4095UL)
+#define min_t(t, a, b) min((t)(a), (t)(b))
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define max(a, b) ((a) > (b) ? (a) : (b))
 #define WARN_ON WARN_ON_ONCE
@@ -54,16 +61,59 @@ static bool signal_pending, stuck_irq, no_calibration, allocation_failure;
  * reference on failure, which the driver's compatibility helper must drop.
  */
 struct dev_pm_ops {
+	int (*suspend)(struct device *);
+	int (*resume)(struct device *);
+	int (*freeze)(struct device *);
+	int (*thaw)(struct device *);
+	int (*poweroff)(struct device *);
+	int (*restore)(struct device *);
 	int (*runtime_suspend)(struct device *);
 	int (*runtime_resume)(struct device *);
 };
 static const struct dev_pm_ops fthd_pm_ops;
-#define SET_SYSTEM_SLEEP_PM_OPS(s, r)
-#define SET_RUNTIME_PM_OPS(s, r, i) .runtime_suspend = s, .runtime_resume = r
+#define CONFIG_PM_SLEEP 1
+#define SET_RUNTIME_PM_OPS(s, r, i) .runtime_suspend = s, .runtime_resume = r,
 #define dev_get_drvdata(d) ((d)->drvdata)
+
+/* The PM core holds one extra reference during a system sleep transition.
+ * A camera with no other users can stay runtime-suspended across wake.
+ */
+static int pm_runtime_force_suspend(struct device *dev)
+{
+	int ret = 0;
+
+	assert(!dev->forced);
+	dev->forced = true;
+	if (dev->suspended)
+		return 0;
+	ret = dev->suspend_error ?: fthd_pm_ops.runtime_suspend(dev);
+	if (ret) {
+		dev->forced = false;
+		return ret;
+	}
+	dev->needs_resume = dev->pmrefs > 1;
+	dev->suspended = !dev->needs_resume || LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0);
+	return 0;
+}
+
+static int pm_runtime_force_resume(struct device *dev)
+{
+	int ret = 0;
+
+	assert(dev->forced);
+	if (dev->needs_resume) {
+		ret = dev->resume_error;
+		if (!ret && fthd_pm_ops.runtime_resume)
+			ret = fthd_pm_ops.runtime_resume(dev);
+		dev->suspended = ret != 0;
+	}
+	dev->forced = dev->needs_resume = false;
+	return ret;
+}
 
 int pm_runtime_resume_and_get(struct device *dev)
 {
+	assert(!dev->forced);
 	if (dev->pmerr)
 		return -EINVAL;
 	if (dev->suspended && fthd_pm_ops.runtime_resume) {
